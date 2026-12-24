@@ -324,6 +324,31 @@
     transition: width 0.08s linear;
   }
 
+  .crit-banner {
+    position: absolute;
+    top: max(84px, calc(env(safe-area-inset-top) + 72px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 16;
+    pointer-events: none;
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #fff;
+    background: linear-gradient(90deg, #ff3b30, #ff9f1c);
+    border: 1.5px solid #ffd166;
+    box-shadow: 0 0 18px rgba(255, 59, 48, 0.72);
+    white-space: nowrap;
+  }
+  .crit-banner.super {
+    color: #06101e;
+    background: linear-gradient(90deg, #ffd166, #ff2ea6, #00f0ff);
+    border-color: #ffffff;
+    box-shadow: 0 0 26px rgba(255, 209, 102, 0.92);
+  }
+
   .hint-bar {
     position: absolute;
     bottom: max(12px, env(safe-area-inset-bottom));
@@ -429,6 +454,7 @@
   <div id="progressWrap" class="progress-wrap hidden">
     <div id="progressFill" class="progress-fill"></div>
   </div>
+  <div id="critBanner" class="crit-banner hidden">⚡ CRIT RUSH</div>
   <div id="hintBar" class="hint-bar hidden">Endless Mode • เลย 30 วิความเร็วพุ่ง! • 2:00 = GOD MODE พลาดเดียวจบ</div>
 
   <!-- ULTRA CLEAN MENU -->
@@ -994,6 +1020,7 @@
   const hudSpeed = document.getElementById('hudSpeed');
   const hudHearts = document.getElementById('hudHearts');
   const hudCombo = document.getElementById('hudCombo');
+  const critBanner = document.getElementById('critBanner');
   const progressWrap = document.getElementById('progressWrap');
   const progressFill = document.getElementById('progressFill');
   const hintBar = document.getElementById('hintBar');
@@ -1074,6 +1101,14 @@
     return `${m}:${String(s % 60).padStart(2, '0')}`;
   }
 
+  // Decoupled background/music energy based on survival progress & speedFactor (never drops on miss!)
+  function getEnergyLevel() {
+    if (state.suddenDeath || state.elapsed >= 60 || state.speedFactor >= 1.45) return 8;
+    if (state.elapsed >= 45 || state.speedFactor >= 1.30) return 4;
+    if (state.elapsed >= 30 || state.speedFactor >= 1.15) return 2;
+    return 1;
+  }
+
   // ---------- Game State ----------
   const state = {
     phase: 'menu',
@@ -1106,6 +1141,8 @@
     halves: [],
     sparks: [],       // VFX #3: Velocity-stretched spark streaks (capped pool <= 64)
     rings: [],
+    crits: [],        // RO-style Critical Hit Bursts (3-phase Pop -> Hold -> Fade, 1.2s!)
+    critSide: 1,
     trails: [],
     popups: [],
     lastResult: null,
@@ -1148,7 +1185,6 @@
       });
       state.nextNoteId++;
 
-      // Occasionally add faster half-beat rush in Hard / Sudden Death
       const fastBonus = state.suddenDeath ? 0.25 : (state.speedFactor >= 1.45 ? 0.14 : 0);
       const useHalf = (mode.id === 'hard' || state.suddenDeath) && Math.random() < fastBonus;
       state.nextNoteSec += useHalf ? beatDur * 0.5 : beatDur;
@@ -1185,6 +1221,8 @@
     state.halves = [];
     state.sparks = [];
     state.rings = [];
+    state.crits = [];
+    state.critSide = 1;
     state.trails = [];
     state.popups = [];
 
@@ -1198,6 +1236,7 @@
     soundBtn.classList.add('hidden');
     hud.classList.remove('hidden');
     progressWrap.classList.remove('hidden');
+    critBanner.classList.add('hidden');
     hintBar.classList.remove('hidden');
     updateHud();
   }
@@ -1206,21 +1245,22 @@
     state.phase = 'menu';
     hud.classList.add('hidden');
     progressWrap.classList.add('hidden');
+    critBanner.classList.add('hidden');
     hintBar.classList.add('hidden');
     resultScreen.classList.add('hidden');
     menuScreen.classList.remove('hidden');
     soundBtn.classList.remove('hidden');
   }
 
-  // ---------- Adaptive Dynamic Endless Music Scheduler (x1 -> x8 + dynamic speed) ----------
+  // ---------- Adaptive Dynamic Endless Music Scheduler (energy never drops on miss!) ----------
   const ARP_SEQ = [0, 3, 7, 10, 12, 10, 7, 3];
   function scheduleAudio(nowSec) {
     if (!audioCtx || audioCtx.state !== 'running') return;
     const lookahead = 0.14;
-    const m = state.mult;
+    const m = Math.max(state.mult, getEnergyLevel());
     while (state.nextStepSec <= nowSec + lookahead) {
       const curBpm = state.mode.bpm * state.speedFactor;
-      const stepDur = (60 / curBpm) / 2; // 8th note grid synced to speedFactor
+      const stepDur = (60 / curBpm) / 2;
       const t = state.startTimeAudio + state.nextStepSec;
       const s = state.nextStepIndex % 8;
 
@@ -1362,6 +1402,105 @@
     state.popups.push({ text, color, x, y, life: 1.0, big });
   }
 
+  // RO-style CRITICAL Hit Burst (1.2s: Pop 0.00-0.12s -> Hold 0.12-0.85s -> Fade 0.85-1.20s)
+  function spawnCritBurst(scoreText, tag, isSuper, hz) {
+    if (state.crits.length >= 8) state.crits.shift();
+    const side = state.critSide;
+    state.critSide *= -1;
+    const offsetX = side * Math.max(76, Math.min(130, W * 0.28));
+    const offsetY = (Math.random() * 54) - 24;
+    state.crits.push({
+      x: Math.max(66, Math.min(W - 66, hz.cx + offsetX)),
+      y: Math.max(150, hz.cy - hz.size * 1.15 + offsetY),
+      scoreText,
+      tag,
+      isSuper,
+      age: 0,
+      duration: 1.20, // Held cleanly so players & TikTok viewers savor it!
+      rot: (Math.random() - 0.5) * 0.25,
+      tilt: side * -0.10
+    });
+  }
+
+  function drawStarburstPoly(g, radius, spikes, rot) {
+    g.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const ang = rot + (Math.PI * i) / spikes;
+      const r = (i % 2 === 0) ? radius * (0.9 + (i % 4 === 0 ? 0.22 : 0)) : radius * 0.48;
+      const px = Math.cos(ang) * r;
+      const py = Math.sin(ang) * r * 0.72;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+  }
+
+  function drawCrits(rawDt) {
+    for (let i = state.crits.length - 1; i >= 0; i--) {
+      const cr = state.crits[i];
+      cr.age += rawDt;
+      if (cr.age >= cr.duration) { state.crits.splice(i, 1); continue; }
+
+      // 3-Phase Animation Curve
+      let scale = 1.0, alpha = 1.0, rise = 0;
+      if (cr.age < 0.12) {
+        // Phase 1: Overshoot Pop In (0.5 -> 1.45 -> 1.0)
+        const p = cr.age / 0.12;
+        scale = p < 0.6 ? (0.5 + (p / 0.6) * 0.95) : (1.45 - ((p - 0.6) / 0.4) * 0.45);
+        alpha = Math.min(1, p * 2.2);
+      } else if (cr.age < 0.85) {
+        // Phase 2: HOLD (full brightness, gentle breathing + slow starburst spin)
+        scale = 1.0 + Math.sin((cr.age - 0.12) * 10) * 0.04;
+        alpha = 1.0;
+        rise = -((cr.age - 0.12) / 0.73) * 14;
+      } else {
+        // Phase 3: Smooth Fade Out
+        const f = (cr.age - 0.85) / 0.35;
+        scale = 1.0 - f * 0.12;
+        alpha = Math.max(0, 1 - f);
+        rise = -14 - f * 28;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cr.x, cr.y + rise);
+      ctx.scale(scale, scale);
+
+      // 2-Layer Spiky Starburst (additive outer rim)
+      ctx.save();
+      ctx.rotate(cr.rot + cr.age * 0.45);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = cr.isSuper ? 'rgba(255, 209, 102, 0.88)' : 'rgba(255, 59, 48, 0.88)';
+      drawStarburstPoly(ctx, 56, 12, 0);
+      ctx.fill();
+      ctx.fillStyle = cr.isSuper ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 224, 102, 0.92)';
+      drawStarburstPoly(ctx, 40, 12, 0.18);
+      ctx.fill();
+      ctx.restore();
+
+      // Bold Italic Slanted Score + Tag (RO vibe!)
+      ctx.rotate(cr.tilt);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.font = 'italic 900 13px -apple-system, sans-serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#090910';
+      ctx.strokeText(cr.tag, 0, -18);
+      ctx.fillStyle = cr.isSuper ? '#ffffff' : '#ffe066';
+      ctx.fillText(cr.tag, 0, -18);
+
+      ctx.font = 'italic 900 28px -apple-system, sans-serif';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#090910';
+      ctx.strokeText(cr.scoreText, 0, 5);
+      ctx.fillStyle = cr.isSuper ? '#ffd166' : '#ffffff';
+      ctx.fillText(cr.scoreText, 0, 5);
+
+      ctx.restore();
+    }
+  }
+
   function spawnHalves(note, x, y, size) {
     const m = DIR_META[note.dir];
     const px = -m.dy, py = m.dx;
@@ -1482,6 +1621,12 @@
     // Show live +POINTS popup clearly!
     spawnPopup(`${label} +${gained.toLocaleString()}`, color, pos.x, pos.y - 26, m >= 4 && label === 'PERFECT!');
 
+    // RO-style Critical Hit Burst! (starts at combo 5+ on PERFECT, or EVERY hit during x8!)
+    if ((c >= 5 && label === 'PERFECT!') || m >= 8) {
+      const isSuper = m >= 8;
+      spawnCritBurst(`+${gained.toLocaleString()}`, isSuper ? 'OVER!' : 'CRIT!', isSuper, hz);
+    }
+
     // Tier-up callouts!
     if (tieredUp) {
       const txt = m === 8 ? '👑 OVERDRIVE x8!' : m === 4 ? '🚀 โอ้โห!! x4!' : '⚡ FEVER x2!';
@@ -1534,6 +1679,21 @@
     } else {
       hudCombo.classList.add('hidden');
     }
+
+    // Persistent CRIT RUSH banner (stays on screen until MISS!)
+    if (state.phase === 'playing' && state.combo >= 10) {
+      critBanner.classList.remove('hidden');
+      if (state.mult >= 8) {
+        critBanner.classList.add('super');
+        critBanner.textContent = `👑 SUPER CRIT • x${state.combo}`;
+      } else {
+        critBanner.classList.remove('super');
+        critBanner.textContent = `⚡ CRIT RUSH • x${state.combo}`;
+      }
+    } else {
+      critBanner.classList.add('hidden');
+      critBanner.classList.remove('super');
+    }
   }
 
   // ---------- Pointer & Keyboard Input (1 Swipe = 1 Slash) ----------
@@ -1575,6 +1735,7 @@
     state.phase = 'result';
     hud.classList.add('hidden');
     progressWrap.classList.add('hidden');
+    critBanner.classList.add('hidden');
     hintBar.classList.add('hidden');
 
     const total = state.hits.PERFECT + state.hits.GREAT + state.hits.GOOD + state.hits.MISS;
@@ -1709,7 +1870,8 @@
     const shakeY = state.shake > 0.2 ? (Math.random() * 2 - 1) * state.shake : 0;
 
     const baseColor = COLORS[selectedColor];
-    const mood = getMoodPalette(state.phase === 'playing' ? (state.suddenDeath ? 8 : state.mult) : 1, baseColor);
+    const energy = state.phase === 'playing' ? Math.max(state.mult, getEnergyLevel()) : 1;
+    const mood = getMoodPalette(state.phase === 'playing' ? (state.suddenDeath ? 8 : energy) : 1, baseColor);
 
     ctx.save();
     ctx.translate(W / 2 + shakeX, H / 2 + shakeY);
@@ -1734,18 +1896,18 @@
       ctx.fillRect(-30, -30, W + 60, H + 60);
     }
 
-    // Layer 1: VFX #2 Warp Starfield / Speed Lines (additive, low opacity)
-    const warpMult = state.phase === 'playing' ? (0.6 + state.mult * 0.30 + (state.speedFactor - 1) * 1.4 + state.beatPulse * 0.6) : 0.35;
+    // Layer 1: VFX #2 Warp Starfield / Speed Lines (driven by decoupled energy + speedFactor!)
+    const warpMult = state.phase === 'playing' ? (0.6 + energy * 0.30 + (state.speedFactor - 1) * 1.4 + state.beatPulse * 0.6) : 0.35;
     const vanishY = Math.max(92, H * 0.18);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = mood.warp;
-    ctx.lineWidth = (state.mult >= 4 || state.suddenDeath) ? 2.2 : 1.4;
+    ctx.lineWidth = (energy >= 4 || state.suddenDeath) ? 2.2 : 1.4;
     for (const wl of warpLines) {
       wl.dist += dt * wl.speed * warpMult * 0.55;
       if (wl.dist > 1.25) { wl.dist = 0.02; wl.angle = Math.random() * Math.PI * 2; }
       const r1 = Math.pow(wl.dist, 1.9) * Math.max(W, H) * 0.72;
-      const r2 = r1 + 14 + wl.dist * (26 + state.mult * 7);
+      const r2 = r1 + 14 + wl.dist * (26 + energy * 7);
       const sx = W / 2 + Math.cos(wl.angle) * r1;
       const sy = vanishY + Math.sin(wl.angle) * r1;
       const ex = W / 2 + Math.cos(wl.angle) * r2;
@@ -1771,11 +1933,11 @@
     }
     ctx.restore();
 
-    // Escalating Combo / Sudden Death Side Aura Rails
-    if (state.phase === 'playing' && (state.combo >= 5 || state.mult >= 2 || state.suddenDeath)) {
+    // Escalating Energy / Sudden Death Side Aura Rails (never drops on miss!)
+    if (state.phase === 'playing' && (state.combo >= 5 || energy >= 2 || state.suddenDeath)) {
       const railColor = state.suddenDeath ? '#ff4d6d' : mood.aura;
-      const intensity = Math.min(0.52, 0.14 + state.mult * 0.035 + (state.suddenDeath ? 0.18 : 0) + state.beatPulse * 0.12);
-      const edgeW = (state.mult >= 8 || state.suddenDeath) ? 56 : state.mult >= 4 ? 42 : 28;
+      const intensity = Math.min(0.52, 0.14 + energy * 0.035 + (state.suddenDeath ? 0.18 : 0) + state.beatPulse * 0.12);
+      const edgeW = (energy >= 8 || state.suddenDeath) ? 56 : energy >= 4 ? 42 : 28;
       const lg = ctx.createLinearGradient(0, 0, edgeW, 0);
       lg.addColorStop(0, hexToRgba(railColor, intensity));
       lg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1950,6 +2112,9 @@
         ctx.fillText(pop.text, pop.x, pop.y);
         ctx.restore();
       }
+
+      // RO-style Critical Hit Bursts (held 1.2s, side-staggered so center arrow lane stays clear!)
+      drawCrits(rawDt);
 
       if (state.phase === 'playing') updateHud();
     }
