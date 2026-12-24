@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>BeatDrop 30: Neon Slash</title>
+<style>
+  :root {
+    --bg: #070913;
+    --panel: rgba(14, 19, 38, 0.88);
+    --panel-border: rgba(102, 232, 255, 0.25);
+    --text: #eef6ff;
+    --muted: #8ea4c8;
+    --accent: #00f0ff;
+    --accent2: #ff2ea6;
+    --gold: #ffd166;
+    --good: #34d399;
+    --danger: #ff4d6d;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 680px;
+    overflow-x: hidden;
+    background: radial-gradient(circle at 50% 15%, #161d3d 0%, #070913 62%, #04050a 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", "Tahoma", sans-serif;
+    overscroll-behavior: none;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    min-height: 680px;
+    height: 100dvh;
+    max-height: 1000px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #gameCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+
+  .overlay {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 440px;
+    max-height: 100%;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .hidden { display: none !important; }
+
+  .card {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 20px;
+    padding: 16px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+
+  .brand {
+    text-align: center;
+    line-height: 1.1;
+  }
+
+  .brand-kicker {
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--accent), #b6f5ff 45%, var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .brand p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .top-bar {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .top-bar > * {
+    pointer-events: auto;
+  }
+
+  .icon-btn {
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(10, 14, 28, 0.78);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.12s ease, border-color 0.2s ease;
+  }
+
+  .icon-btn:active { transform: scale(0.94); }
+
+  .hud {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    z-index: 15;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    gap: 8px;
+  }
+
+  .hud-box {
+    background: rgba(8, 12, 26, 0.72);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 8px 12px;
+    min-width: 96px;
+    backdrop-filter: blur(6px);
+  }
+
+  .hud-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
+
+  .hud-val {
+    font-size: 20px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+
+  .hud-center {
+    text-align: center;
+    flex: 1;
+  }
+
+  .combo-badge {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #07101f;
+    background: var(--accent);
+    box-shadow: 0 0 18px rgba(0,240,255,0.45);
+    transition: transform 0.08s ease;
+  }
+
+  .progress-wrap {
+    position: absolute;
+    top: max(76px, calc(env(safe-area-inset-top) + 64px));
+    left: 18px;
+    right: 18px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    overflow: hidden;
+    z-index: 15;
+    pointer-events: none;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.08s linear;
+  }
+
+  .play-hint {
+    position: absolute;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    left: 14px;
+    right: 14px;
+    text-align: center;
+    font-size: 12px;
+    color: rgba(226, 238, 255, 0.72);
+    z-index: 15;
+    pointer-events: none;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.8);
+  }
+
+  .section-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .mode-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1.5px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 10px 10px;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.18s ease, transform 0.12s ease, background 0.18s ease;
+  }
+
+  .mode-btn:active { transform: scale(0.97); }
+  .mode-btn.active {
+    border-color: var(--accent);
+    background: rgba(0, 240, 255, 0.12);
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.2);
+  }
+
+  .mode-title {
+    font-size: 15px;
+    font-weight: 800;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mode-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .stars {
+    color: var(--gold);
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .theme-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1.5px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 9px 10px;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    position: relative;
+  }
+
+  .theme-btn.locked {
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+
+  .theme-btn.active {
+    border-color: var(--theme-c, var(--accent));
+    background: rgba(255,255,255,0.09);
+    box-shadow: 0 0 14px rgba(255,255,255,0.12);
+  }
+
+  .theme-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .theme-req {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .primary-btn {
+    width: 100%;
+    border: none;
+    border-radius: 16px;
+    padding: 15px 18px;
+    font-size: 17px;
+    font-weight: 900;
+    color: #06101e;
+    background: linear-gradient(90deg, var(--accent), #7ef9ff 55%, var(--accent2));
+    box-shadow: 0 10px 28px rgba(0, 240, 255, 0.35);
+    cursor: pointer;
+    letter-spacing: 0.01em;
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+
+  .primary-btn:active { transform: scale(0.97); }
+  .primary-btn:hover { filter: brightness(1.06); }
+
+  .secondary-btn {
+    width: 100%;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    background: rgba(255,255,255,0.07);
+    cursor: pointer;
+  }
+
+  .secondary-btn:active { transform: scale(0.97); }
+
+  .btn-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stats-mini {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+
+  .notice {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  .result-img-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  #resultCardImg {
+    width: 100%;
+    max-width: 240px;
+    aspect-ratio: 9 / 16;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,0.2);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+    user-select: auto;
+    -webkit-user-select: auto;
+    -webkit-touch-callout: default;
+  }
+
+  .unlock-toast {
+    width: 100%;
+    border-radius: 12px;
+    padding: 8px 12px;
+    background: rgba(255, 209, 102, 0.14);
+    border: 1px solid rgba(255, 209, 102, 0.45);
+    color: #ffe8a3;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .abort-btn {
+    pointer-events: auto;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gameCanvas" aria-label="BeatDrop 30 Neon Slash Playfield"></canvas>
+
+  <!-- Global Sound / Home Controls (menu only) -->
+  <div id="menuTopBar" class="top-bar">
+    <span class="icon-btn" style="cursor:default; opacity:0.9;">⚡ MVP Playtest</span>
+    <button id="soundToggleBtn" class="icon-btn" type="button">🔊 เสียง: เปิด</button>
+  </div>
+
+  <!-- Active HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-box">
+      <div class="hud-label">คะแนน</div>
+      <div id="hudScore" class="hud-val">0</div>
+    </div>
+    <div class="hud-center">
+      <div id="hudTime" class="hud-val" style="font-size:24px;">0:30</div>
+      <div id="hudCombo" class="combo-badge hidden">COMBO x0</div>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+      <div class="hud-box" style="text-align:right; min-width:86px;">
+        <div class="hud-label">แม่นยำ</div>
+        <div id="hudAcc" class="hud-val">100%</div>
+      </div>
+      <button id="quitBtn" class="icon-btn abort-btn" type="button">✕ ออก</button>
+    </div>
+  </div>
+  <div id="progressWrap" class="progress-wrap hidden">
+    <div id="progressFill" class="progress-fill"></div>
+  </div>
+  <div id="playHint" class="play-hint hidden">
+    ปัดนิ้ว/ลากเมาส์ตามทิศทางลูกศร (◄ ► ▲ ▼) • คอมกดปุ่มลูกศรหรือ W A S D
+  </div>
+
+  <!-- MENU SCREEN -->
+  <div id="menuScreen" class="overlay" style="padding-top:58px;">
+    <div class="brand">
+      <div class="brand-kicker">Rhythm • Swipe-to-Slash</div>
+      <h1>BEATDROP 30</h1>
+      <p>ปัดฟันก้อนแสงนีออนตามบีทกลอง 808/909 — จบไว มันส์ทันที</p>
+    </div>
+
+    <div class="card">
+      <div class="section-label">
+        <span>เลือกโหมดเล่น</span>
+        <span id="dailyDateLabel" style="color:var(--accent);"></span>
+      </div>
+      <div class="mode-grid" id="modeGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">
+        <span>ธีมใบมีดนีออน (ปลดด้วยฝีมือ)</span>
+        <span id="themeCountLabel">1/4</span>
+      </div>
+      <div class="theme-grid" id="themeGrid"></div>
+    </div>
+
+    <button id="startBtn" class="primary-btn" type="button">⚔️ เริ่มฟันเลย!</button>
+
+    <div class="card" style="padding:10px 14px;">
+      <div class="stats-mini">
+        <span>เล่นแล้ว: <strong id="statGames">0</strong> ตา</span>
+        <span>สถิติรวมสูงสุด: <strong id="statBest">0</strong></span>
+        <span>คอมโบสูงสุด: <strong id="statCombo">0</strong></span>
+      </div>
+    </div>
+
+    <div class="notice">
+      สถิติ แรงก์ และธีมใบมีดเก็บไว้ในเบราว์เซอร์นี้ (Local Storage)<br/>
+      รองรับ iPhone / Android — เปิดเสียงข้างเครื่องเพื่อความมันส์เต็มที่
+    </div>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div id="resultScreen" class="overlay hidden">
+    <div id="unlockToast" class="unlock-toast hidden"></div>
+
+    <div class="result-img-wrap">
+      <img id="resultCardImg" alt="BeatDrop 30 Result Card 9:16" />
+    </div>
+
+    <div class="notice" style="margin-top:-4px;">
+      📱 บนมือถือ (TikTok / LINE / IG) <strong>กดค้างที่รูปด้านบน</strong> เพื่อบันทึกรูปลงเครื่องได้เลย
+    </div>
+
+    <div class="btn-row">
+      <button id="replayBtn" class="primary-btn" style="padding:13px 12px; font-size:15px;" type="button">🔁 เล่นอีกรอบ</button>
+      <button id="downloadBtn" class="secondary-btn" type="button">⬇️ เซฟรูป PNG</button>
+    </div>
+    <button id="backMenuBtn" class="secondary-btn" type="button">🏠 กลับหน้าเลือกโหมด / ใบมีด</button>
+  </div>
+</div>
+
+<!-- Offscreen 9:16 card generator -->
+<canvas id="cardCanvas" width="1080" height="1920" class="hidden"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Analytics Hook (Free / Plug-and-Play) ----------
+  window.BEATDROP_EVENTS = window.BEATDROP_EVENTS || [];
+  function trackEvent(name, payload = {}) {
+    const evt = { event: name, ts: new Date().toISOString(), ...payload };
+    window.BEATDROP_EVENTS.push(evt);
+    try { console.info('[BeatDrop Event]', name, payload); } catch (_) {}
+  }
+
+  // ---------- Configuration ----------
+  const STORAGE_KEY = 'beatdrop30_neon_slash_v1';
+
+  const THEMES = [
+    {
+      id: 'cyan',
+      name: 'Cyan Pulse',
+      primary: '#00f0ff',
+      secondary: '#ff2ea6',
+      glow: 'rgba(0, 240, 255, 0.55)',
+      trail: '#7ef9ff',
+      bgTint: '#0d2240',
+      reqText: 'ปลดล็อกเริ่มต้น',
+      pitchShift: 0,
+      checkUnlock: () => true
+    },
+    {
+      id: 'magenta',
+      name: 'Magenta Fury',
+      primary: '#ff2ea6',
+      secondary: '#a855f7',
+      glow: 'rgba(255, 46, 166, 0.55)',
+      trail: '#ff96d3',
+      bgTint: '#2b0f35',
+      reqText: 'ทำ COMBO ≥ 10',
+      pitchShift: 2,
+      checkUnlock: (s) => s.bestCombo >= 10
+    },
+    {
+      id: 'emerald',
+      name: 'Emerald Glitch',
+      primary: '#10ffb0',
+      secondary: '#00b4ff',
+      glow: 'rgba(16, 255, 176, 0.5)',
+      trail: '#a7ffdf',
+      bgTint: '#082b27',
+      reqText: 'แรงก์ A+ หรือเล่นครบ 2 ตา',
+      pitchShift: 4,
+      checkUnlock: (s) => s.gamesPlayed >= 2 || s.bestRankOrder >= rankOrder('A')
+    },
+    {
+      id: 'solar',
+      name: 'Solar Gold',
+      primary: '#ffd166',
+      secondary: '#ff6b35',
+      glow: 'rgba(255, 209, 102, 0.6)',
+      trail: '#fff0b3',
+      bgTint: '#2c1e08',
+      reqText: 'ได้แรงก์ S ขึ้นไป',
+      pitchShift: 7,
+      checkUnlock: (s) => s.bestRankOrder >= rankOrder('S')
+    }
+  ];
+
+  const MODES = [
+    { id: '15s', name: '15 วิ (ไว)', desc: '116 BPM • ซ้าย/ขวา', duration: 15, bpm: 116, dirs: ['left', 'right'], density: 0.72, bassSeq: [0,0,3,5, 0,0,7,5] },
+    { id: '30s', name: '30 วิ (มาตรฐาน)', desc: '124 BPM • 4 ทิศทาง', duration: 30, bpm: 124, dirs: ['left', 'right', 'up', 'down'], density: 0.78, bassSeq: [0,0,5,3, 7,5,3,2] },
+    { id: '60s', name: '60 วิ (ท้าทาย)', desc: '132 BPM • เร็วและรัวขึ้น', duration: 60, bpm: 132, dirs: ['left', 'right', 'up', 'down'], density: 0.88, bassSeq: [0,7,5,3, 0,10,7,5] },
+    { id: 'daily', name: 'Daily Challenge', desc: 'โจทย์รายวัน (30 วิ)', duration: 30, bpm: 126, dirs: ['left', 'right', 'up', 'down'], density: 0.84, bassSeq: [0,3,7,5, 0,5,10,7], isDaily: true }
+  ];
+
+  const DIR_META = {
+    left:  { label: '◄', dx: -1, dy: 0,  color: '#00f0ff', key: ['ArrowLeft', 'KeyA'] },
+    right: { label: '►', dx: 1,  dy: 0,  color: '#ff2ea6', key: ['ArrowRight', 'KeyD'] },
+    up:    { label: '▲', dx: 0,  dy: -1, color: '#ffd166', key: ['ArrowUp', 'KeyW'] },
+    down:  { label: '▼', dx: 0,  dy: 1,  color: '#10ffb0', key: ['ArrowDown', 'KeyS'] }
+  };
+
+  function rankOrder(r) {
+    return { C: 1, B: 2, A: 3, S: 4, 'S+': 5 }[r] || 0;
+  }
+
+  function todayKey() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  // Deterministic PRNG for Daily Challenge (0-baht backend!)
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  // ---------- Persistence ----------
+  function defaultSave() {
+    return {
+      soundOn: true,
+      selectedMode: '30s',
+      selectedTheme: 'cyan',
+      gamesPlayed: 0,
+      bestScoreAll: 0,
+      bestCombo: 0,
+      bestRankOrder: 0,
+      modes: {}, // { '30s': { best: 0, stars: 0, rank: '' } }
+      unlockedThemes: ['cyan']
+    };
+  }
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultSave();
+      const parsed = JSON.parse(raw);
+      return { ...defaultSave(), ...parsed, modes: parsed.modes || {}, unlockedThemes: Array.isArray(parsed.unlockedThemes) ? parsed.unlockedThemes : ['cyan'] };
+    } catch (_) {
+      return defaultSave();
+    }
+  }
+
+  let save = loadSave();
+  function persistSave() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch (_) {}
+  }
+
+  function getTheme() {
+    return THEMES.find(t => t.id === save.selectedTheme) || THEMES[0];
+  }
+
+  function getMode(id = save.selectedMode) {
+    return MODES.find(m => m.id === id) || MODES[1];
+  }
+
+  // ---------- Drum Machine 808/909 Engine (Web Audio API, 0 KB) ----------
+  let audioCtx = null;
+  let noiseBuffer = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      // Create reusable white noise buffer
+      const length = audioCtx.sampleRate * 0.5;
+      noiseBuffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playKick(t) {
+    if (!save.soundOn || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(145, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    gain.gain.setValueAtTime(0.65, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.26);
+  }
+
+  function playSnare(t) {
+    if (!save.soundOn || !audioCtx || !noiseBuffer) return;
+    // Noise crack
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1800, t);
+    filter.Q.setValueAtTime(0.9, t);
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.32, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    noise.connect(filter);
+    filter.connect(ng);
+    ng.connect(audioCtx.destination);
+    noise.start(t);
+    noise.stop(t + 0.16);
+    // Body tone
+    const osc = audioCtx.createOscillator();
+    const og = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(210, t);
+    osc.frequency.exponentialRampToValueAtTime(110, t + 0.08);
+    og.gain.setValueAtTime(0.22, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(og);
+    og.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.12);
+  }
+
+  function playHat(t, accent = false) {
+    if (!save.soundOn || !audioCtx || !noiseBuffer) return;
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(accent ? 6800 : 8200, t);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(accent ? 0.14 : 0.08, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + (accent ? 0.075 : 0.045));
+    noise.connect(hp);
+    hp.connect(gain);
+    gain.connect(audioCtx.destination);
+    noise.start(t);
+    noise.stop(t + 0.09);
+  }
+
+  function playBass(t, semiOffset = 0, stepDur = 0.22) {
+    if (!save.soundOn || !audioCtx) return;
+    const baseFreq = 55; // A1
+    const freq = baseFreq * Math.pow(2, semiOffset / 12);
+    const osc = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, t);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(460, t);
+    filter.frequency.exponentialRampToValueAtTime(140, t + stepDur);
+    gain.gain.setValueAtTime(0.18, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + stepDur);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + stepDur + 0.02);
+  }
+
+  function playSlashSfx(quality, comboCount) {
+    if (!save.soundOn || !audioCtx || !noiseBuffer) return;
+    const t = audioCtx.currentTime;
+    const theme = getTheme();
+
+    // Whoosh/Slice noise
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(quality === 'PERFECT' ? 3200 : 2100, t);
+    bp.frequency.exponentialRampToValueAtTime(700, t + 0.11);
+    bp.Q.setValueAtTime(1.4, t);
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(quality === 'MISS' ? 0.08 : 0.24, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    noise.connect(bp);
+    bp.connect(ng);
+    ng.connect(audioCtx.destination);
+    noise.start(t);
+    noise.stop(t + 0.14);
+
+    if (quality === 'MISS') {
+      const osc = audioCtx.createOscillator();
+      const og = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(85, t + 0.12);
+      og.gain.setValueAtTime(0.1, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      osc.connect(og);
+      og.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
+      return;
+    }
+
+    // Pentatonic harmonic chime scaling with combo
+    const penta = [0, 3, 5, 7, 10, 12];
+    const semi = penta[comboCount % penta.length] + theme.pitchShift + (quality === 'PERFECT' ? 12 : 0);
+    const freq = 330 * Math.pow(2, semi / 12);
+    const osc = audioCtx.createOscillator();
+    const og = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.15, t + 0.09);
+    og.gain.setValueAtTime(quality === 'PERFECT' ? 0.18 : 0.12, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(og);
+    og.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  }
+
+  // ---------- DOM Refs ----------
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const cardCanvas = document.getElementById('cardCanvas');
+  const menuScreen = document.getElementById('menuScreen');
+  const resultScreen = document.getElementById('resultScreen');
+  const menuTopBar = document.getElementById('menuTopBar');
+  const hud = document.getElementById('hud');
+  const progressWrap = document.getElementById('progressWrap');
+  const progressFill = document.getElementById('progressFill');
+  const playHint = document.getElementById('playHint');
+  const modeGrid = document.getElementById('modeGrid');
+  const themeGrid = document.getElementById('themeGrid');
+  const soundToggleBtn = document.getElementById('soundToggleBtn');
+  const startBtn = document.getElementById('startBtn');
+  const quitBtn = document.getElementById('quitBtn');
+  const replayBtn = document.getElementById('replayBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const backMenuBtn = document.getElementById('backMenuBtn');
+  const resultCardImg = document.getElementById('resultCardImg');
+  const unlockToast = document.getElementById('unlockToast');
+
+  const hudScore = document.getElementById('hudScore');
+  const hudTime = document.getElementById('hudTime');
+  const hudCombo = document.getElementById('hudCombo');
+  const hudAcc = document.getElementById('hudAcc');
+
+  // ---------- Resize Handling ----------
+  const appEl = document.getElementById('app');
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(320, appEl.clientWidth || window.innerWidth || 390);
+    H = Math.max(600, appEl.clientHeight || window.innerHeight || 680);
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('load', resize);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(resize).observe(appEl);
+  }
+  resize();
+
+  // ---------- Menu Rendering ----------
+  function renderMenu() {
+    document.getElementById('dailyDateLabel').textContent = `📅 ${todayKey()}`;
+    soundToggleBtn.textContent = save.soundOn ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
+    document.getElementById('statGames').textContent = save.gamesPlayed;
+    document.getElementById('statBest').textContent = save.bestScoreAll.toLocaleString();
+    document.getElementById('statCombo').textContent = save.bestCombo;
+
+    // Modes
+    modeGrid.innerHTML = '';
+    for (const m of MODES) {
+      const mStat = save.modes[m.id] || { best: 0, stars: 0, rank: '' };
+      const starStr = mStat.stars > 0 ? '★'.repeat(mStat.stars) + '☆'.repeat(3 - mStat.stars) : '☆☆☆';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mode-btn' + (save.selectedMode === m.id ? ' active' : '');
+      btn.innerHTML = `
+        <div class="mode-title">
+          <span>${m.name}</span>
+          <span class="stars">${starStr}</span>
+        </div>
+        <div class="mode-sub">${m.desc}${mStat.best > 0 ? ` • สูงสุด ${mStat.best.toLocaleString()}` : ''}</div>
+      `;
+      btn.addEventListener('click', () => {
+        save.selectedMode = m.id;
+        persistSave();
+        renderMenu();
+      });
+      modeGrid.appendChild(btn);
+    }
+
+    // Themes
+    themeGrid.innerHTML = '';
+    let unlockedCount = 0;
+    for (const th of THEMES) {
+      const isUnlocked = save.unlockedThemes.includes(th.id) || th.checkUnlock(save);
+      if (isUnlocked && !save.unlockedThemes.includes(th.id)) save.unlockedThemes.push(th.id);
+      if (isUnlocked) unlockedCount++;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'theme-btn' + (save.selectedTheme === th.id ? ' active' : '') + (isUnlocked ? '' : ' locked');
+      btn.style.setProperty('--theme-c', th.primary);
+      btn.innerHTML = `
+        <div class="theme-row">
+          <span class="swatch" style="background:${th.primary}; box-shadow:0 0 10px ${th.primary};"></span>
+          <span>${th.name}</span>
+          ${isUnlocked ? '' : '<span>🔒</span>'}
+        </div>
+        <div class="theme-req">${isUnlocked ? 'พร้อมใช้งาน' : th.reqText}</div>
+      `;
+      btn.addEventListener('click', () => {
+        if (!isUnlocked) return;
+        save.selectedTheme = th.id;
+        persistSave();
+        renderMenu();
+      });
+      themeGrid.appendChild(btn);
+    }
+    document.getElementById('themeCountLabel').textContent = `${unlockedCount}/${THEMES.length}`;
+    const activeTheme = getTheme();
+    document.documentElement.style.setProperty('--accent', activeTheme.primary);
+    document.documentElement.style.setProperty('--accent2', activeTheme.secondary);
+  }
+
+  soundToggleBtn.addEventListener('click', () => {
+    save.soundOn = !save.soundOn;
+    if (save.soundOn) ensureAudio();
+    persistSave();
+    renderMenu();
+  });
+
+  // ---------- Game State ----------
+  const state = {
+    phase: 'menu', // 'menu' | 'playing' | 'result'
+    mode: null,
+    theme: null,
+    startTimeAudio: 0,
+    elapsed: 0,
+    duration: 30,
+    bpm: 124,
+    beatDur: 60 / 124,
+    travelTime: 1.55,
+    nextStepIndex: 0,
+    beatPulse: 0,
+    hitFlash: 0, // subtle safe visual pulse (no strobe!)
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    hits: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 },
+    notes: [],
+    halves: [],
+    particles: [],
+    trails: [],
+    popups: [],
+    gridOffset: 0,
+    lastResult: null,
+    lastFrameTs: 0,
+    fallStartTs: 0
+  };
+
+  function getClockSec() {
+    if (audioCtx && audioCtx.state === 'running' && state.startTimeAudio > 0) {
+      return audioCtx.currentTime - state.startTimeAudio;
+    }
+    return (performance.now() - state.fallStartTs) / 1000;
+  }
+
+  function buildBeatmap(mode) {
+    const seedStr = mode.isDaily ? `daily-${todayKey()}` : `${mode.id}-${Date.now()}`;
+    const rng = makeRng(hashSeed(seedStr));
+    const beatDur = 60 / mode.bpm;
+    const notes = [];
+    const startOffset = 1.8; // time before first hit
+    const totalBeats = Math.floor((mode.duration - 0.6) / beatDur);
+    let lastDir = null;
+
+    for (let b = 0; b < totalBeats; b++) {
+      const hitTime = startOffset + b * beatDur;
+      // Guarantee rhythmic feel on downbeats, vary on others
+      const mustSpawn = (b % 2 === 0);
+      const shouldSpawn = mustSpawn || rng() < mode.density;
+      if (!shouldSpawn) continue;
+
+      let dir = mode.dirs[Math.floor(rng() * mode.dirs.length)];
+      if (dir === lastDir && rng() < 0.65 && mode.dirs.length > 1) {
+        const others = mode.dirs.filter(d => d !== lastDir);
+        dir = others[Math.floor(rng() * others.length)];
+      }
+      lastDir = dir;
+
+      notes.push({
+        id: b,
+        dir,
+        hitTime,
+        lane: (b % 2 === 0) ? -1 : 1,
+        resolved: false,
+        result: null
+      });
+    }
+    return notes;
+  }
+
+  function startGame(isReplay = false) {
+    ensureAudio();
+    const mode = getMode();
+    const theme = getTheme();
+
+    state.phase = 'playing';
+    state.mode = mode;
+    state.theme = theme;
+    state.duration = mode.duration;
+    state.bpm = mode.bpm;
+    state.beatDur = 60 / mode.bpm;
+    state.travelTime = mode.id === '60s' ? 1.32 : 1.5;
+    state.nextStepIndex = 0;
+    state.beatPulse = 0;
+    state.hitFlash = 0;
+    state.score = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.hits = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
+    state.notes = buildBeatmap(mode);
+    state.halves = [];
+    state.particles = [];
+    state.trails = [];
+    state.popups = [];
+    state.elapsed = 0;
+
+    state.fallStartTs = performance.now();
+    state.startTimeAudio = audioCtx ? audioCtx.currentTime : 0;
+
+    // UI Toggle
+    menuScreen.classList.add('hidden');
+    menuTopBar.classList.add('hidden');
+    resultScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
+    progressWrap.classList.remove('hidden');
+    playHint.classList.remove('hidden');
+    updateHud();
+
+    trackEvent(isReplay ? 'replay' : 'game_start', { mode: mode.id, theme: theme.id, daily: !!mode.isDaily });
+  }
+
+  function quitToMenu() {
+    state.phase = 'menu';
+    hud.classList.add('hidden');
+    progressWrap.classList.add('hidden');
+    playHint.classList.add('hidden');
+    resultScreen.classList.add('hidden');
+    menuScreen.classList.remove('hidden');
+    menuTopBar.classList.remove('hidden');
+    renderMenu();
+  }
+
+  // ---------- Audio Lookahead Scheduler ----------
+  function scheduleAudio(nowSec) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const stepDur = state.beatDur / 2; // 8th notes
+    const lookahead = 0.12;
+    const totalEnd = state.duration + 0.2;
+
+    while (state.nextStepIndex * stepDur <= nowSec + lookahead) {
+      const stepTimeSec = state.nextStepIndex * stepDur;
+      if (stepTimeSec > totalEnd) break;
+      const t = state.startTimeAudio + stepTimeSec;
+      const stepInBar = state.nextStepIndex % 8;
+
+      if (stepInBar === 0 || stepInBar === 4) {
+        playKick(t);
+        state.beatPulse = Math.max(state.beatPulse, 1.0);
+      }
+      if (stepInBar === 2 || stepInBar === 6) {
+        playSnare(t);
+        state.beatPulse = Math.max(state.beatPulse, 0.72);
+      }
+      playHat(t, stepInBar % 2 === 1);
+
+      // Groovy bassline
+      if (stepInBar === 0 || stepInBar === 3 || stepInBar === 4 || stepInBar === 7) {
+        const bassIdx = Math.floor(state.nextStepIndex / 2) % state.mode.bassSeq.length;
+        playBass(t, state.mode.bassSeq[bassIdx], stepDur * 1.15);
+      }
+
+      state.nextStepIndex++;
+    }
+  }
+
+  // ---------- Hit Zone Geometry ----------
+  function getHitZone() {
+    return {
+      cx: W / 2,
+      cy: Math.min(H * 0.72, H - 140),
+      spawnY: Math.max(92, H * 0.18),
+      size: Math.max(76, Math.min(104, W * 0.24))
+    };
+  }
+
+  function spawnPopup(text, color, x, y, sub = '') {
+    state.popups.push({ text, color, sub, x, y, life: 1.0 });
+  }
+
+  function spawnBurst(x, y, color, count = 16) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const spd = 120 + Math.random() * 260;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1.0,
+        size: 3 + Math.random() * 5,
+        color
+      });
+    }
+  }
+
+  function spawnSlicedHalves(note, x, y, size) {
+    const dir = DIR_META[note.dir];
+    const perpX = -dir.dy;
+    const perpY = dir.dx;
+    for (const side of [-1, 1]) {
+      state.halves.push({
+        x, y, size,
+        side,
+        vx: perpX * side * (160 + Math.random() * 90) + dir.dx * 80,
+        vy: perpY * side * (120 + Math.random() * 60) - 90,
+        rot: 0,
+        vrot: side * (3.5 + Math.random() * 2.5),
+        life: 1.0,
+        color: dir.color,
+        label: dir.label
+      });
+    }
+  }
+
+  // ---------- Slash Resolution ----------
+  function performSlash(dirName, trailStart = null, trailEnd = null) {
+    if (state.phase !== 'playing') return;
+    ensureAudio();
+
+    const nowSec = getClockSec();
+    const hz = getHitZone();
+    const theme = state.theme;
+
+    // Draw visual slash trail
+    if (trailStart && trailEnd) {
+      state.trails.push({ x1: trailStart.x, y1: trailStart.y, x2: trailEnd.x, y2: trailEnd.y, life: 1.0, color: theme.trail });
+    } else {
+      const m = DIR_META[dirName];
+      state.trails.push({
+        x1: hz.cx - m.dx * 110, y1: hz.cy - m.dy * 110,
+        x2: hz.cx + m.dx * 110, y2: hz.cy + m.dy * 110,
+        life: 1.0, color: theme.trail
+      });
+    }
+
+    // Forgiving timing window (great for fingers on mobile!)
+    const maxWindow = 0.30;
+    let bestNote = null;
+    let bestAbs = Infinity;
+    for (const n of state.notes) {
+      if (n.resolved) continue;
+      const diff = Math.abs(n.hitTime - nowSec);
+      if (diff <= maxWindow && diff < bestAbs) {
+        bestAbs = diff;
+        bestNote = n;
+      }
+    }
+
+    if (!bestNote) return;
+
+    const notePos = getNoteScreenPos(bestNote, nowSec, hz);
+
+    // Direction check (forgiving: matching dir gets full quality; wrong dir breaks combo)
+    if (bestNote.dir !== dirName) {
+      bestNote.resolved = true;
+      bestNote.result = 'MISS';
+      state.hits.MISS++;
+      state.combo = 0;
+      playSlashSfx('MISS', 0);
+      spawnPopup('ผิดทิศ!', '#ff4d6d', notePos.x, notePos.y - 16, `ต้องปัด ${DIR_META[bestNote.dir].label}`);
+      updateHud();
+      return;
+    }
+
+    bestNote.resolved = true;
+    let quality = 'GOOD';
+    let pts = 60;
+    let color = '#34d399';
+    if (bestAbs <= 0.095) {
+      quality = 'PERFECT!';
+      pts = 150;
+      color = theme.primary;
+    } else if (bestAbs <= 0.19) {
+      quality = 'GREAT';
+      pts = 100;
+      color = '#ffd166';
+    }
+
+    state.combo++;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    const mult = 1 + Math.floor(state.combo / 10) * 0.25;
+    state.score += Math.round(pts * mult);
+    state.hits[quality === 'PERFECT!' ? 'PERFECT' : quality]++;
+    state.hitFlash = Math.min(0.45, state.hitFlash + (quality === 'PERFECT!' ? 0.34 : 0.2));
+
+    // Gentle haptic on Android only (iOS ignores safely)
+    try { if (navigator.vibrate) navigator.vibrate(quality === 'PERFECT!' ? 16 : 10); } catch (_) {}
+
+    playSlashSfx(quality === 'PERFECT!' ? 'PERFECT' : quality, state.combo);
+    spawnSlicedHalves(bestNote, notePos.x, notePos.y, hz.size * 0.9);
+    spawnBurst(notePos.x, notePos.y, DIR_META[bestNote.dir].color, quality === 'PERFECT!' ? 20 : 12);
+    spawnPopup(quality, color, notePos.x, notePos.y - 24, state.combo >= 5 ? `+${Math.round(pts * mult)}` : '');
+    updateHud();
+  }
+
+  function getNoteScreenPos(note, nowSec, hz) {
+    const progress = 1 - (note.hitTime - nowSec) / state.travelTime;
+    const clamped = Math.max(-0.2, Math.min(1.4, progress));
+    const eased = clamped < 0 ? 0 : Math.pow(clamped, 1.38);
+    const laneOffset = note.lane * (hz.size * 0.72) * (0.28 + 0.72 * eased);
+    return {
+      x: hz.cx + laneOffset,
+      y: hz.spawnY + (hz.cy - hz.spawnY) * eased,
+      scale: 0.32 + 0.72 * eased,
+      progress
+    };
+  }
+
+  function updateHud() {
+    const total = state.hits.PERFECT + state.hits.GREAT + state.hits.GOOD + state.hits.MISS;
+    const acc = total === 0 ? 100 : Math.round(((state.hits.PERFECT * 1 + state.hits.GREAT * 0.8 + state.hits.GOOD * 0.55) / total) * 100);
+    hudScore.textContent = state.score.toLocaleString();
+    hudAcc.textContent = `${acc}%`;
+
+    const rem = Math.max(0, state.duration - state.elapsed);
+    const sec = Math.ceil(rem);
+    hudTime.textContent = `0:${String(sec).padStart(2, '0')}`;
+    progressFill.style.width = `${Math.min(100, (state.elapsed / state.duration) * 100)}%`;
+
+    if (state.combo >= 3) {
+      hudCombo.classList.remove('hidden');
+      hudCombo.textContent = `⚡ COMBO x${state.combo}`;
+    } else {
+      hudCombo.classList.add('hidden');
+    }
+  }
+
+  // ---------- Input Handling (Swipe-to-Slash + Keyboard Fallback) ----------
+  let ptrActive = false;
+  let ptrStart = null;
+  let ptrTriggered = false;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state.phase !== 'playing') return;
+    ensureAudio();
+    ptrActive = true;
+    ptrTriggered = false;
+    ptrStart = { x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!ptrActive || ptrTriggered || state.phase !== 'playing') return;
+    const dx = e.clientX - ptrStart.x;
+    const dy = e.clientY - ptrStart.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist >= 28) {
+      ptrTriggered = true;
+      let dir = 'right';
+      if (Math.abs(dx) >= Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
+      else dir = dy > 0 ? 'down' : 'up';
+      performSlash(dir, ptrStart, { x: e.clientX, y: e.clientY });
+      // Allow chaining quick next slash without lifting finger
+      ptrStart = { x: e.clientX, y: e.clientY };
+      ptrTriggered = false;
+    }
+  });
+
+  function endPtr() {
+    ptrActive = false;
+    ptrStart = null;
+    ptrTriggered = false;
+  }
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
+
+  window.addEventListener('keydown', (e) => {
+    if (state.phase === 'playing') {
+      for (const [dir, meta] of Object.entries(DIR_META)) {
+        if (meta.key.includes(e.code)) {
+          e.preventDefault();
+          performSlash(dir);
+          break;
+        }
+      }
+    } else if (state.phase === 'menu' && (e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault();
+      startGame(false);
+    }
+  });
+
+  // ---------- Finish Game & Result Card ----------
+  function computeRank(acc, misses, total) {
+    if (total === 0) return { rank: 'C', stars: 0 };
+    if (acc >= 96 && misses === 0) return { rank: 'S+', stars: 3 };
+    if (acc >= 88) return { rank: 'S', stars: 3 };
+    if (acc >= 75) return { rank: 'A', stars: 2 };
+    if (acc >= 55) return { rank: 'B', stars: 1 };
+    return { rank: 'C', stars: 0 };
+  }
+
+  function pickMemeTitle(rank, maxCombo, acc) {
+    if (rank === 'S+') return { title: 'เทพแห่งใบมีดนีออน', sub: 'ฟันแม่นกว่าบอสจับผิดในห้องประชุม!' };
+    if (rank === 'S')  return { title: 'สายฟ้าฟาดหน้าจอ', sub: 'นิ้วไวระดับนี้ เอาไปแข่งระดับหมู่บ้านได้เลย' };
+    if (rank === 'A')  return { title: 'นักดาบประจำออฟฟิศ', sub: 'ฟันคมใช้ได้ พลาดนิดหน่อยพอเป็นพิธี' };
+    if (maxCombo >= 10) return { title: 'จังหวะหัวใจยังไม่นิ่ง', sub: 'คอมโบกำลังมา แต่มีสะดุดปลายนิ้ว' };
+    if (acc < 45) return { title: 'ดาบแสงหรือไม้ปัดแมลง?', sub: 'ลองเปิดเสียงแล้วแก้มืออีกรอบเลย!' };
+    return { title: 'นักฟันฝึกหัดป้ายแดง', sub: 'อีกนิดเดียวจะติดลมแล้ว ขออีกสักตา!' };
+  }
+
+  function finishGame() {
+    state.phase = 'result';
+    hud.classList.add('hidden');
+    progressWrap.classList.add('hidden');
+    playHint.classList.add('hidden');
+
+    const total = state.hits.PERFECT + state.hits.GREAT + state.hits.GOOD + state.hits.MISS;
+    const acc = total === 0 ? 0 : Math.round(((state.hits.PERFECT * 1 + state.hits.GREAT * 0.8 + state.hits.GOOD * 0.55) / total) * 100);
+    const { rank, stars } = computeRank(acc, state.hits.MISS, total);
+    const meme = pickMemeTitle(rank, state.maxCombo, acc);
+
+    // Update persistence & unlocks
+    const prevUnlocked = new Set(save.unlockedThemes);
+    save.gamesPlayed++;
+    if (state.score > save.bestScoreAll) save.bestScoreAll = state.score;
+    if (state.maxCombo > save.bestCombo) save.bestCombo = state.maxCombo;
+    if (rankOrder(rank) > save.bestRankOrder) save.bestRankOrder = rankOrder(rank);
+
+    const mPrev = save.modes[state.mode.id] || { best: 0, stars: 0, rank: '' };
+    save.modes[state.mode.id] = {
+      best: Math.max(mPrev.best, state.score),
+      stars: Math.max(mPrev.stars, stars),
+      rank: rankOrder(rank) >= rankOrder(mPrev.rank) ? rank : mPrev.rank
+    };
+
+    const newlyUnlocked = [];
+    for (const th of THEMES) {
+      if (!prevUnlocked.has(th.id) && th.checkUnlock(save)) {
+        save.unlockedThemes.push(th.id);
+        newlyUnlocked.push(th.name);
+        trackEvent('theme_unlock', { theme: th.id });
+      }
+    }
+    persistSave();
+
+    const result = {
+      modeName: state.mode.isDaily ? `Daily (${todayKey()})` : state.mode.name,
+      score: state.score,
+      acc,
+      rank,
+      stars,
+      maxCombo: state.maxCombo,
+      hits: { ...state.hits },
+      meme,
+      isRareGold: rank === 'S+',
+      theme: state.theme
+    };
+    state.lastResult = result;
+
+    renderResultCard(result);
+
+    if (newlyUnlocked.length > 0) {
+      unlockToast.classList.remove('hidden');
+      unlockToast.textContent = `🎉 ปลดล็อกธีมใบมีดใหม่: ${newlyUnlocked.join(', ')}!`;
+    } else {
+      unlockToast.classList.add('hidden');
+    }
+
+    resultScreen.classList.remove('hidden');
+    trackEvent('game_finish', { mode: state.mode.id, score: state.score, acc, rank, stars, maxCombo: state.maxCombo });
+  }
+
+  function renderResultCard(res) {
+    const c = cardCanvas;
+    const g = c.getContext('2d');
+    const CW = 1080, CH = 1920;
+
+    // Background
+    const bg = g.createLinearGradient(0, 0, CW, CH);
+    if (res.isRareGold) {
+      bg.addColorStop(0, '#2a1c04');
+      bg.addColorStop(0.5, '#0b0e1c');
+      bg.addColorStop(1, '#3b2400');
+    } else {
+      bg.addColorStop(0, res.theme.bgTint);
+      bg.addColorStop(0.55, '#080b16');
+      bg.addColorStop(1, '#1a0b2e');
+    }
+    g.fillStyle = bg;
+    g.fillRect(0, 0, CW, CH);
+
+    // Subtle Safe Zone decorative frame (top 180px, bottom 280px clear for Reels/Shorts/TikTok UI)
+    g.save();
+    g.strokeStyle = res.isRareGold ? '#ffd166' : res.theme.primary;
+    g.lineWidth = res.isRareGold ? 12 : 6;
+    g.shadowColor = res.isRareGold ? '#ffd166' : res.theme.primary;
+    g.shadowBlur = 32;
+    roundRect(g, 90, 220, CW - 180, CH - 520, 48);
+    g.stroke();
+    g.restore();
+
+    // Header
+    g.textAlign = 'center';
+    g.fillStyle = res.isRareGold ? '#ffd166' : res.theme.primary;
+    g.font = '800 42px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.fillText(res.isRareGold ? '★ RARE GOLD CARD ★' : 'BEATDROP 30 • NEON SLASH', CW / 2, 340);
+
+    g.fillStyle = '#9bb0d3';
+    g.font = '600 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.fillText(res.modeName, CW / 2, 405);
+
+    // Rank Circle
+    g.save();
+    g.beginPath();
+    g.arc(CW / 2, 620, 150, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,255,255,0.06)';
+    g.fill();
+    g.lineWidth = 10;
+    g.strokeStyle = res.isRareGold ? '#ffd166' : res.theme.primary;
+    g.shadowColor = res.isRareGold ? '#ffd166' : res.theme.primary;
+    g.shadowBlur = 40;
+    g.stroke();
+    g.restore();
+
+    g.fillStyle = res.isRareGold ? '#ffd166' : '#ffffff';
+    g.font = '900 138px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.fillText(res.rank, CW / 2, 670);
+
+    // Stars
+    g.fillStyle = '#ffd166';
+    g.font = '800 62px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.fillText('★'.repeat(res.stars) + '☆'.repeat(3 - res.stars), CW / 2, 850);
+
+    // Score & Stats
+    g.fillStyle = '#ffffff';
+    g.font = '900 96px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.fillText(res.score.toLocaleString(), CW / 2, 990);
+    g.fillStyle = '#9bb0d3';
+    g.font = '600 30px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.fillText('คะแนนรวม', CW / 2, 1040);
+
+    // Stat pills
+    const stats = [
+      { label: 'แม่นยำ', val: `${res.acc}%` },
+      { label: 'COMBO สูงสุด', val: `x${res.maxCombo}` },
+      { label: 'PERFECT', val: `${res.hits.PERFECT}` }
+    ];
+    stats.forEach((st, i) => {
+      const bx = 175 + i * 260;
+      g.fillStyle = 'rgba(255,255,255,0.07)';
+      roundRect(g, bx, 1100, 210, 125, 22);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.font = '800 46px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      g.fillText(st.val, bx + 105, 1165);
+      g.fillStyle = '#9bb0d3';
+      g.font = '600 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      g.fillText(st.label, bx + 105, 1205);
+    });
+
+    // Meme Title
+    g.fillStyle = res.isRareGold ? '#ffe8a3' : res.theme.trail;
+    g.font = '900 54px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif';
+    g.fillText(`"${res.meme.title}"`, CW / 2, 1345);
+
+    g.fillStyle = '#d3e2ff';
+    g.font = '600 32px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif';
+    g.fillText(res.meme.sub, CW / 2, 1410);
+
+    // Footer inside safe zone
+    g.fillStyle = 'rgba(255,255,255,0.45)';
+    g.font = '600 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.fillText(`ธีมใบมีด: ${res.theme.name}  •  มาลองฟันแข่งกัน!`, CW / 2, 1545);
+
+    // Convert to <img> for long-press save in TikTok/LINE/IG in-app browsers
+    resultCardImg.src = c.toDataURL('image/png');
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  // ---------- Main Render Loop ----------
+  function drawBackground(dt) {
+    const theme = state.phase === 'playing' && state.theme ? state.theme : getTheme();
+    const grad = ctx.createRadialGradient(W / 2, H * 0.22, 10, W / 2, H * 0.5, Math.max(W, H) * 0.8);
+    grad.addColorStop(0, theme.bgTint);
+    grad.addColorStop(0.55, '#070a15');
+    grad.addColorStop(1, '#03040a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle visual beat pulse ring (gentle & safe for eyes)
+    if (state.beatPulse > 0.01 || state.hitFlash > 0.01) {
+      const alpha = Math.min(0.18, state.beatPulse * 0.09 + state.hitFlash * 0.16);
+      ctx.fillStyle = hexToRgba(theme.primary, alpha);
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Perspective synth grid
+    const horizonY = Math.max(88, H * 0.18);
+    const speed = state.phase === 'playing' ? (state.bpm * 0.012) : 0.45;
+    state.gridOffset = (state.gridOffset + dt * speed) % 1;
+
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(theme.primary, state.phase === 'playing' ? 0.22 : 0.13);
+    ctx.lineWidth = 1.5;
+
+    // Vertical converging lines
+    for (let i = -5; i <= 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + i * 26, horizonY);
+      ctx.lineTo(W / 2 + i * Math.max(130, W * 0.24), H);
+      ctx.stroke();
+    }
+    // Horizontal scrolling lines
+    for (let i = 0; i < 10; i++) {
+      const t = (i + state.gridOffset) / 10;
+      const y = horizonY + Math.pow(t, 2.1) * (H - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function hexToRgba(hex, a) {
+    const clean = hex.replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  function drawNoteBlock(x, y, size, color, label, alpha = 1, scale = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    const half = size / 2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#0e1428';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    roundRect(ctx, -half, -half, size, size, size * 0.22);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner glow core
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = hexToRgba(color, 0.22);
+    roundRect(ctx, -half + 8, -half + 8, size - 16, size - 16, size * 0.16);
+    ctx.fill();
+
+    // Bold directional arrow
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 ${Math.round(size * 0.48)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 2);
+
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    const dt = state.lastFrameTs ? Math.min(0.05, (ts - state.lastFrameTs) / 1000) : 0.016;
+    state.lastFrameTs = ts;
+
+    state.beatPulse = Math.max(0, state.beatPulse - dt * 3.4);
+    state.hitFlash = Math.max(0, state.hitFlash - dt * 2.8);
+
+    drawBackground(dt);
+
+    if (state.phase === 'playing') {
+      const nowSec = getClockSec();
+      state.elapsed = nowSec;
+      scheduleAudio(nowSec);
+
+      const hz = getHitZone();
+      const pulseScale = 1 + state.beatPulse * 0.06;
+
+      // Draw Target Slash Zone
+      ctx.save();
+      ctx.translate(hz.cx, hz.cy);
+      ctx.scale(pulseScale, pulseScale);
+      ctx.strokeStyle = hexToRgba(state.theme.primary, 0.45);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-hz.size * 1.6, 0);
+      ctx.lineTo(hz.size * 1.6, 0);
+      ctx.stroke();
+      for (const lane of [-1, 1]) {
+        ctx.strokeStyle = hexToRgba(state.theme.primary, 0.35);
+        ctx.setLineDash([8, 6]);
+        roundRect(ctx, lane * hz.size * 0.72 - hz.size / 2, -hz.size / 2, hz.size, hz.size, hz.size * 0.22);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Check missed notes & render active notes (far to near)
+      for (let i = state.notes.length - 1; i >= 0; i--) {
+        const n = state.notes[i];
+        if (n.resolved) continue;
+        if (nowSec - n.hitTime > 0.32) {
+          n.resolved = true;
+          n.result = 'MISS';
+          state.hits.MISS++;
+          state.combo = 0;
+          const pos = getNoteScreenPos(n, nowSec, hz);
+          spawnPopup('MISS', '#ff4d6d', pos.x, Math.min(H - 90, pos.y));
+          updateHud();
+          continue;
+        }
+        const dtHit = n.hitTime - nowSec;
+        if (dtHit <= state.travelTime) {
+          const pos = getNoteScreenPos(n, nowSec, hz);
+          const alpha = Math.min(1, (state.travelTime - dtHit) * 3.2);
+          drawNoteBlock(pos.x, pos.y, hz.size * 0.92, DIR_META[n.dir].color, DIR_META[n.dir].label, alpha, pos.scale);
+        }
+      }
+
+      // Sliced cube halves
+      for (let i = state.halves.length - 1; i >= 0; i--) {
+        const h = state.halves[i];
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.vy += 480 * dt;
+        h.rot += h.vrot * dt;
+        h.life -= dt * 2.2;
+        if (h.life <= 0) { state.halves.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = h.life;
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.rot);
+        ctx.fillStyle = hexToRgba(h.color, 0.35);
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = 3;
+        const w = h.size * 0.45, ht = h.size * 0.85;
+        ctx.fillRect(h.side < 0 ? -w : 2, -ht / 2, w, ht);
+        ctx.strokeRect(h.side < 0 ? -w : 2, -ht / 2, w, ht);
+        ctx.restore();
+      }
+
+      // Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.life -= dt * 2.1;
+        if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Neon slash trails
+      for (let i = state.trails.length - 1; i >= 0; i--) {
+        const tr = state.trails[i];
+        tr.life -= dt * 4.5;
+        if (tr.life <= 0) { state.trails.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = tr.life;
+        ctx.strokeStyle = tr.color;
+        ctx.lineWidth = 14 * tr.life;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = tr.color;
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.moveTo(tr.x1, tr.y1);
+        ctx.lineTo(tr.x2, tr.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Floating judgment popups
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pop = state.popups[i];
+        pop.y -= dt * 55;
+        pop.life -= dt * 1.9;
+        if (pop.life <= 0) { state.popups.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = pop.life;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = pop.color;
+        ctx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.shadowColor = '#000';
+        ctx.shadowBlur = 10;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        if (pop.sub) {
+          ctx.fillStyle = '#fff';
+          ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.fillText(pop.sub, pop.x, pop.y + 20);
+        }
+        ctx.restore();
+      }
+
+      updateHud();
+
+      if (nowSec >= state.duration) {
+        finishGame();
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- Button Wiring ----------
+  startBtn.addEventListener('click', () => startGame(false));
+  replayBtn.addEventListener('click', () => startGame(true));
+  quitBtn.addEventListener('click', quitToMenu);
+  backMenuBtn.addEventListener('click', quitToMenu);
+
+  downloadBtn.addEventListener('click', () => {
+    trackEvent('share_click', { method: 'download_png', rank: state.lastResult?.rank });
+    try {
+      const a = document.createElement('a');
+      a.download = `beatdrop30-${state.lastResult?.rank || 'score'}.png`;
+      a.href = cardCanvas.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (_) {
+      alert('บนเบราว์เซอร์นี้กรุณากดค้างที่รูปด้านบนเพื่อบันทึกภาพครับ');
+    }
+  });
+
+  // Boot
+  renderMenu();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
