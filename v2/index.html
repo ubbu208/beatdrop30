@@ -1404,21 +1404,23 @@
 
   // RO-style CRITICAL Hit Burst (1.2s: Pop 0.00-0.12s -> Hold 0.12-0.85s -> Fade 0.85-1.20s)
   function spawnCritBurst(scoreText, tag, isSuper, hz) {
-    if (state.crits.length >= 8) state.crits.shift();
+    if (state.crits.length >= 4) state.crits.shift();
     const side = state.critSide;
     state.critSide *= -1;
-    const offsetX = side * Math.max(76, Math.min(130, W * 0.28));
-    const offsetY = (Math.random() * 54) - 24;
+    // Upper left/right empty wings (far above swipe thumb & clear of center arrow track!)
+    const targetX = side < 0 ? W * 0.21 : W * 0.79;
+    const baseTopY = Math.max(165, H * 0.31);
+    const offsetY = (Math.random() * 44) - 14;
     state.crits.push({
-      x: Math.max(66, Math.min(W - 66, hz.cx + offsetX)),
-      y: Math.max(150, hz.cy - hz.size * 1.15 + offsetY),
+      x: Math.max(86, Math.min(W - 86, targetX)),
+      y: Math.max(155, baseTopY + offsetY),
       scoreText,
       tag,
       isSuper,
       age: 0,
-      duration: 1.20, // Held cleanly so players & TikTok viewers savor it!
+      duration: 1.20,
       rot: (Math.random() - 0.5) * 0.25,
-      tilt: side * -0.10
+      tilt: side * -0.09
     });
   }
 
@@ -1466,36 +1468,36 @@
       ctx.translate(cr.x, cr.y + rise);
       ctx.scale(scale, scale);
 
-      // 2-Layer Spiky Starburst (additive outer rim)
+      // 2-Layer Spiky Starburst (additive outer rim, +35% larger!)
       ctx.save();
       ctx.rotate(cr.rot + cr.age * 0.45);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = cr.isSuper ? 'rgba(255, 209, 102, 0.88)' : 'rgba(255, 59, 48, 0.88)';
-      drawStarburstPoly(ctx, 56, 12, 0);
+      ctx.fillStyle = cr.isSuper ? 'rgba(255, 209, 102, 0.90)' : 'rgba(255, 59, 48, 0.90)';
+      drawStarburstPoly(ctx, 76, 12, 0);
       ctx.fill();
-      ctx.fillStyle = cr.isSuper ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 224, 102, 0.92)';
-      drawStarburstPoly(ctx, 40, 12, 0.18);
+      ctx.fillStyle = cr.isSuper ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 224, 102, 0.94)';
+      drawStarburstPoly(ctx, 54, 12, 0.18);
       ctx.fill();
       ctx.restore();
 
-      // Bold Italic Slanted Score + Tag (RO vibe!)
+      // Bold Italic Slanted Score + Tag (RO vibe, +35% larger!)
       ctx.rotate(cr.tilt);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      ctx.font = 'italic 900 13px -apple-system, sans-serif';
-      ctx.lineWidth = 4;
+      ctx.font = 'italic 900 16px -apple-system, sans-serif';
+      ctx.lineWidth = 5;
       ctx.strokeStyle = '#090910';
-      ctx.strokeText(cr.tag, 0, -18);
+      ctx.strokeText(cr.tag, 0, -24);
       ctx.fillStyle = cr.isSuper ? '#ffffff' : '#ffe066';
-      ctx.fillText(cr.tag, 0, -18);
+      ctx.fillText(cr.tag, 0, -24);
 
-      ctx.font = 'italic 900 28px -apple-system, sans-serif';
-      ctx.lineWidth = 6;
+      ctx.font = 'italic 900 36px -apple-system, sans-serif';
+      ctx.lineWidth = 7;
       ctx.strokeStyle = '#090910';
-      ctx.strokeText(cr.scoreText, 0, 5);
+      ctx.strokeText(cr.scoreText, 0, 7);
       ctx.fillStyle = cr.isSuper ? '#ffd166' : '#ffffff';
-      ctx.fillText(cr.scoreText, 0, 5);
+      ctx.fillText(cr.scoreText, 0, 7);
 
       ctx.restore();
     }
