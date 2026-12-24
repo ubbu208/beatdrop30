@@ -584,119 +584,390 @@
     document.documentElement.style.setProperty('--accent-soft', c.soft);
   }
 
-  // ---------- 808/909 Web Audio Engine (0 KB) ----------
+  // ---------- AAA Web Audio Engine (0 KB, Zero Copyright, Mobile-Speaker Tuned) ----------
   let audioCtx = null;
   let noiseBuf = null;
+  let masterBus = null;     // Highpass 65Hz -> +4.5dB@160Hz -> -2dB@6.5kHz -> Compressor -> MasterGain
+  let musicDuckGain = null; // Sidechain ducking bus for Bass & Synth during x8
+  let reverbSend = null;    // Procedural short stereo reverb (0.45s)
+  let delaySend = null;     // Tempo-synced delay send bus
+  let delayNode = null;
+
+  function buildImpulseResponse(ctx, duration = 0.45) {
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * duration);
+    const ir = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = ir.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const decay = Math.pow(1 - i / len, 2.4);
+        const white = (Math.random() * 2 - 1) * decay;
+        // Soft lowpass (~3.2 kHz feel) so tail is warm, not hissy
+        lp = lp + 0.35 * (white - lp);
+        data[i] = lp;
+      }
+    }
+    return ir;
+  }
 
   function ensureAudio() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       audioCtx = new AC();
-      const len = audioCtx.sampleRate * 0.4;
-      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const ch = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+      // Reusable 0.6s noise buffer
+      const nLen = Math.floor(audioCtx.sampleRate * 0.6);
+      noiseBuf = audioCtx.createBuffer(1, nLen, audioCtx.sampleRate);
+      const nCh = noiseBuf.getChannelData(0);
+      for (let i = 0; i < nLen; i++) nCh[i] = Math.random() * 2 - 1;
+
+      // 1. Master Bus & Mobile Speaker Punch
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 65;
+
+      const bodyEq = audioCtx.createBiquadFilter();
+      bodyEq.type = 'peaking'; bodyEq.frequency.value = 160; bodyEq.Q.value = 1.2; bodyEq.gain.value = 4.5;
+
+      const tamer = audioCtx.createBiquadFilter();
+      tamer.type = 'highshelf'; tamer.frequency.value = 6500; tamer.gain.value = -2.0;
+
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12;
+      comp.knee.value = 12;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.15;
+
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.88;
+
+      masterBus = hp;
+      hp.connect(bodyEq);
+      bodyEq.connect(tamer);
+      tamer.connect(comp);
+      comp.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      // Ducking bus (for sidechain pumping on Bass/Synth during x8)
+      musicDuckGain = audioCtx.createGain();
+      musicDuckGain.gain.value = 1.0;
+      musicDuckGain.connect(masterBus);
+
+      // 3. Procedural Space Bus (Short Reverb + Tempo-Synced Delay)
+      reverbSend = audioCtx.createGain();
+      reverbSend.gain.value = 1.0;
+      const convolver = audioCtx.createConvolver();
+      convolver.buffer = buildImpulseResponse(audioCtx, 0.45);
+      const reverbWet = audioCtx.createGain();
+      reverbWet.gain.value = 0.22;
+      reverbSend.connect(convolver);
+      convolver.connect(reverbWet);
+      reverbWet.connect(masterBus);
+
+      delaySend = audioCtx.createGain();
+      delaySend.gain.value = 1.0;
+      delayNode = audioCtx.createDelay(1.0);
+      delayNode.delayTime.value = 0.24;
+      const delayLp = audioCtx.createBiquadFilter();
+      delayLp.type = 'lowpass'; delayLp.frequency.value = 2400;
+      const delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.22;
+      const delayWet = audioCtx.createGain();
+      delayWet.gain.value = 0.16;
+      delaySend.connect(delayNode);
+      delayNode.connect(delayLp);
+      delayLp.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayLp.connect(delayWet);
+      delayWet.connect(masterBus);
     }
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     return audioCtx;
   }
 
-  function playKick(t) {
-    if (!soundOn || !audioCtx) return;
+  function syncDelayToBpm(bpm) {
+    if (!delayNode || !audioCtx) return;
+    const eighth = (60 / bpm) / 2;
+    delayNode.delayTime.setValueAtTime(Math.min(0.45, Math.max(0.14, eighth)), audioCtx.currentTime);
+  }
+
+  // Trigger simulated sidechain ducking when Kick hits during x8 FEVER
+  function triggerSidechainDuck(t) {
+    if (!musicDuckGain || !audioCtx) return;
+    musicDuckGain.gain.cancelScheduledValues(t);
+    musicDuckGain.gain.setValueAtTime(0.45, t);
+    musicDuckGain.gain.linearRampToValueAtTime(1.0, t + 0.095);
+  }
+
+  function playKick(t, mult) {
+    if (!soundOn || !audioCtx || !masterBus) return;
     const o = audioCtx.createOscillator();
     const g = audioCtx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(145, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-    g.gain.setValueAtTime(0.62, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(t); o.stop(t + 0.26);
+    o.frequency.setValueAtTime(165, t);
+    o.frequency.exponentialRampToValueAtTime(48, t + 0.13);
+    g.gain.setValueAtTime(0.72, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.23);
+    o.connect(g); g.connect(masterBus);
+    o.start(t); o.stop(t + 0.25);
+
+    // Subtle upper click punch for tiny phone speakers
+    const c = audioCtx.createOscillator();
+    const cg = audioCtx.createGain();
+    c.type = 'triangle';
+    c.frequency.setValueAtTime(240, t);
+    c.frequency.exponentialRampToValueAtTime(95, t + 0.032);
+    cg.gain.setValueAtTime(0.24, t);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.038);
+    c.connect(cg); cg.connect(masterBus);
+    c.start(t); c.stop(t + 0.045);
+
+    if (mult >= 8) triggerSidechainDuck(t);
   }
 
-  function playSnare(t) {
-    if (!soundOn || !audioCtx || !noiseBuf) return;
+  function playSnare(t, mult) {
+    if (!soundOn || !audioCtx || !noiseBuf || !masterBus) return;
     const n = audioCtx.createBufferSource(); n.buffer = noiseBuf;
-    const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(1850, t);
-    const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.28, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-    n.connect(f); f.connect(ng); ng.connect(audioCtx.destination);
-    n.start(t); n.stop(t + 0.15);
+    const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(1950, t); f.Q.value = 0.85;
+    const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.32, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    n.connect(f); f.connect(ng);
+    ng.connect(masterBus);
+    if (reverbSend) ng.connect(reverbSend);
+    n.start(t); n.stop(t + 0.16);
+
+    // Off-beat Clap layer at x8
+    if (mult >= 8) {
+      const c = audioCtx.createBufferSource(); c.buffer = noiseBuf;
+      const cf = audioCtx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.setValueAtTime(1450, t + 0.012); cf.Q.value = 1.6;
+      const cg = audioCtx.createGain(); cg.gain.setValueAtTime(0.22, t + 0.012); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      c.connect(cf); cf.connect(cg);
+      cg.connect(masterBus);
+      if (reverbSend) cg.connect(reverbSend);
+      c.start(t + 0.012); c.stop(t + 0.13);
+    }
   }
 
-  function playHat(t, accent) {
-    if (!soundOn || !audioCtx || !noiseBuf) return;
+  function playHat(t, accent, vol = 0.09) {
+    if (!soundOn || !audioCtx || !noiseBuf || !masterBus) return;
     const n = audioCtx.createBufferSource(); n.buffer = noiseBuf;
-    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(accent ? 7000 : 8400, t);
-    const g = audioCtx.createGain(); g.gain.setValueAtTime(accent ? 0.13 : 0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-    n.connect(hp); hp.connect(g); g.connect(audioCtx.destination);
-    n.start(t); n.stop(t + 0.08);
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(accent ? 6800 : 8200, t);
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(accent ? vol * 1.45 : vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.052);
+    n.connect(hp); hp.connect(g); g.connect(masterBus);
+    n.start(t); n.stop(t + 0.065);
   }
 
-  function playBass(t, semi, dur) {
-    if (!soundOn || !audioCtx) return;
+  function playBass(t, semi, dur, mult) {
+    if (!soundOn || !audioCtx || !musicDuckGain) return;
+    const cutoff = mult >= 8 ? 2200 : mult >= 4 ? 1200 : mult >= 2 ? 550 : 320;
     const o = audioCtx.createOscillator();
     const f = audioCtx.createBiquadFilter();
     const g = audioCtx.createGain();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(55 * Math.pow(2, semi / 12), t);
     f.type = 'lowpass';
-    f.frequency.setValueAtTime(480, t);
+    f.frequency.setValueAtTime(cutoff, t);
     f.frequency.exponentialRampToValueAtTime(140, t + dur);
-    g.gain.setValueAtTime(0.16, t);
+    g.gain.setValueAtTime(mult >= 4 ? 0.20 : 0.17, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(f); f.connect(g); g.connect(audioCtx.destination);
+    o.connect(f); f.connect(g); g.connect(musicDuckGain);
     o.start(t); o.stop(t + dur + 0.02);
   }
 
+  // Detuned dual-osc Synth Arp / Chord Stab (enters at x4, widens at x8!)
+  function playSynthArp(t, semi, dur, mult) {
+    if (!soundOn || !audioCtx || !musicDuckGain) return;
+    const freq = 220 * Math.pow(2, (semi + COLORS[selectedColor].pitchShift) / 12);
+    const cutoff = mult >= 8 ? 2800 : 1400;
+    const f = audioCtx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t);
+    f.frequency.exponentialRampToValueAtTime(420, t + dur);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(mult >= 8 ? 0.13 : 0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+    for (const det of [-6, 6]) {
+      const o = audioCtx.createOscillator();
+      o.type = mult >= 8 ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(freq, t);
+      o.detune.setValueAtTime(det, t);
+      o.connect(f);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    f.connect(g);
+    g.connect(musicDuckGain);
+    if (reverbSend) g.connect(reverbSend);
+    if (delaySend && mult >= 8) g.connect(delaySend);
+  }
+
+  // Pre-tier Riser (filtered noise sweep right before x2/x4/x8!)
+  function playPreTierRiser() {
+    if (!soundOn || !audioCtx || !noiseBuf || !masterBus) return;
+    const t = audioCtx.currentTime;
+    const n = audioCtx.createBufferSource(); n.buffer = noiseBuf;
+    const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.8;
+    bp.frequency.setValueAtTime(320, t);
+    bp.frequency.exponentialRampToValueAtTime(3400, t + 0.36);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.02, t);
+    g.gain.linearRampToValueAtTime(0.22, t + 0.32);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    n.connect(bp); bp.connect(g);
+    g.connect(masterBus);
+    if (reverbSend) g.connect(reverbSend);
+    n.start(t); n.stop(t + 0.45);
+  }
+
+  // 4. Juicy 3-Layer Action SFX (Transient + Whoosh + Harmonic Ring capped <= 1600Hz)
   function playSlashSfx(quality, combo, mult) {
-    if (!soundOn || !audioCtx || !noiseBuf) return;
+    if (!soundOn || !audioCtx || !noiseBuf || !masterBus) return;
     const t = audioCtx.currentTime;
     const c = COLORS[selectedColor];
-    const n = audioCtx.createBufferSource(); n.buffer = noiseBuf;
-    const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(quality === 'PERFECT' ? 3200 : 2100, t);
-    bp.frequency.exponentialRampToValueAtTime(680, t + 0.11);
-    const ng = audioCtx.createGain();
-    ng.gain.setValueAtTime(quality === 'MISS' ? 0.07 : 0.23, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    n.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
-    n.start(t); n.stop(t + 0.14);
 
-    if (quality === 'MISS') return;
-    const penta = [0, 3, 5, 7, 10, 12];
-    const baseSemi = penta[combo % penta.length] + c.pitchShift + (quality === 'PERFECT' ? 12 : 0);
-    const freq = 330 * Math.pow(2, baseSemi / 12);
-
-    const playTone = (f, vol, dur, type = 'triangle') => {
+    // MISS = soft dull thud (no annoying buzzer!)
+    if (quality === 'MISS') {
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(f, t);
-      o.frequency.exponentialRampToValueAtTime(f * 1.08, t + dur * 0.55);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(130, t);
+      o.frequency.exponentialRampToValueAtTime(65, t + 0.13);
+      g.gain.setValueAtTime(0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.connect(g); g.connect(masterBus);
+      o.start(t); o.stop(t + 0.16);
+      return;
+    }
+
+    // Layer 1: Crisp Transient Blip (25ms)
+    const tr = audioCtx.createOscillator();
+    const tg = audioCtx.createGain();
+    tr.type = 'sine';
+    tr.frequency.setValueAtTime(1800, t);
+    tr.frequency.exponentialRampToValueAtTime(400, t + 0.025);
+    tg.gain.setValueAtTime(quality === 'PERFECT' ? 0.18 : 0.11, t);
+    tg.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+    tr.connect(tg); tg.connect(masterBus);
+    tr.start(t); tr.stop(t + 0.035);
+
+    // Layer 2: Whoosh Body Sweep (60-90ms)
+    const n = audioCtx.createBufferSource(); n.buffer = noiseBuf;
+    const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(quality === 'PERFECT' ? 3000 : 2100, t);
+    bp.frequency.exponentialRampToValueAtTime(680, t + 0.085);
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(quality === 'PERFECT' ? 0.25 : 0.18, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    n.connect(bp); bp.connect(ng);
+    ng.connect(masterBus);
+    if (quality === 'PERFECT' && reverbSend) ng.connect(reverbSend);
+    n.start(t); n.stop(t + 0.11);
+
+    // Layer 3: Harmonic Ring (Pentatonic ladder capped at 1600Hz to prevent ear fatigue!)
+    const penta = [0, 3, 5, 7, 10, 12];
+    const baseSemi = penta[combo % penta.length] + c.pitchShift + (quality === 'PERFECT' ? 12 : 0);
+    const freq = Math.min(1600, 330 * Math.pow(2, baseSemi / 12));
+
+    const playRing = (f, vol, dur, useSpace) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(Math.min(1600, f), t);
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g); g.connect(audioCtx.destination);
+      o.connect(g); g.connect(masterBus);
+      if (useSpace && reverbSend) g.connect(reverbSend);
+      if (useSpace && delaySend && mult >= 4) g.connect(delaySend);
       o.start(t); o.stop(t + dur + 0.02);
     };
 
-    playTone(freq, quality === 'PERFECT' ? 0.18 : 0.12, 0.17, 'triangle');
-
-    // Escalating punchy boom & chord layers tied to multiplier (x2/x4/x8)!
-    if (combo >= 5 || mult >= 2) {
+    playRing(freq, quality === 'PERFECT' ? 0.17 : 0.11, 0.18, quality === 'PERFECT');
+    if (quality === 'PERFECT') {
+      playRing(Math.min(1600, freq * 1.498), 0.10, 0.22, true);
+    }
+    if (mult >= 4) {
       const bo = audioCtx.createOscillator();
       const bg = audioCtx.createGain();
       bo.type = 'sine';
-      bo.frequency.setValueAtTime(mult >= 8 ? 200 : mult >= 4 ? 175 : 150, t);
-      bo.frequency.exponentialRampToValueAtTime(36, t + (mult >= 4 ? 0.25 : 0.18));
-      bg.gain.setValueAtTime(mult >= 8 ? 0.45 : mult >= 4 ? 0.34 : 0.22, t);
-      bg.gain.exponentialRampToValueAtTime(0.001, t + (mult >= 4 ? 0.28 : 0.2));
-      bo.connect(bg); bg.connect(audioCtx.destination);
-      bo.start(t); bo.stop(t + 0.3);
+      bo.frequency.setValueAtTime(mult >= 8 ? 190 : 160, t);
+      bo.frequency.exponentialRampToValueAtTime(42, t + 0.20);
+      bg.gain.setValueAtTime(mult >= 8 ? 0.36 : 0.25, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      bo.connect(bg); bg.connect(masterBus);
+      bo.start(t); bo.stop(t + 0.24);
     }
-    if (mult >= 2) playTone(freq * 1.498, 0.11, 0.22, 'sine');
-    if (mult >= 4) playTone(freq * 2.0, 0.10, 0.26, 'sine');
-    if (mult >= 8 && combo % 2 === 0) playTone(freq * 2.5, 0.08, 0.32, 'triangle');
+  }
+
+  // 5a. Tier-Up Fanfare (x2 / x4 / x8!)
+  function playTierUpFanfare(mult) {
+    if (!soundOn || !audioCtx || !masterBus) return;
+    const t = audioCtx.currentTime;
+    const notes = mult >= 8 ? [440, 554.37, 659.25, 880, 1108.7] : mult >= 4 ? [392, 493.88, 587.33, 783.99] : [330, 415.3, 493.88];
+    notes.forEach((f, idx) => {
+      const start = t + idx * 0.052;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = mult >= 8 ? 'sawtooth' : 'triangle';
+      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+      o.frequency.setValueAtTime(Math.min(1600, f), start);
+      g.gain.setValueAtTime(0.16, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      o.connect(lp); lp.connect(g); g.connect(masterBus);
+      if (reverbSend) g.connect(reverbSend);
+      if (delaySend) g.connect(delaySend);
+      o.start(start); o.stop(start + 0.30);
+    });
+    // Sub-drop impact
+    const s = audioCtx.createOscillator();
+    const sg = audioCtx.createGain();
+    s.type = 'sine';
+    s.frequency.setValueAtTime(180, t);
+    s.frequency.exponentialRampToValueAtTime(50, t + 0.32);
+    sg.gain.setValueAtTime(0.45, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    s.connect(sg); sg.connect(masterBus);
+    s.start(t); s.stop(t + 0.36);
+  }
+
+  // 5b. Rank Reveal Celebration (C/B, A, S, S+)
+  function playRankReveal(rank) {
+    if (!soundOn || !audioCtx || !masterBus) return;
+    const t = audioCtx.currentTime;
+    const tone = (f, start, dur, vol, type = 'triangle', space = true) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(Math.min(1600, f), start);
+      g.gain.setValueAtTime(vol, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      o.connect(g); g.connect(masterBus);
+      if (space && reverbSend) g.connect(reverbSend);
+      if (space && delaySend && rank === 'S+') g.connect(delaySend);
+      o.start(start); o.stop(start + dur + 0.03);
+    };
+
+    if (rank === 'S+') {
+      // Drumroll/Riser 0.38s -> Power chord + Sparkle Arp!
+      playPreTierRiser();
+      const base = t + 0.34;
+      [220, 329.63, 440, 554.37, 659.25].forEach(f => tone(f, base, 0.72, 0.12, 'sawtooth', true));
+      [554.37, 659.25, 880, 1108.7, 1318.5].forEach((f, i) => tone(f, base + 0.06 + i * 0.075, 0.45, 0.11, 'triangle', true));
+    } else if (rank === 'S') {
+      [440, 554.37, 659.25, 880].forEach((f, i) => tone(f, t + i * 0.08, 0.48, 0.14, 'triangle', true));
+      if (noiseBuf) {
+        const n = audioCtx.createBufferSource(); n.buffer = noiseBuf;
+        const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5000;
+        const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.09, t + 0.24); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+        n.connect(hp); hp.connect(ng); ng.connect(masterBus); if (reverbSend) ng.connect(reverbSend);
+        n.start(t + 0.24); n.stop(t + 0.7);
+      }
+    } else if (rank === 'A') {
+      [330, 415.3, 493.88, 622.25].forEach((f, i) => tone(f, t + i * 0.06, 0.42, 0.12, 'triangle', true));
+    } else {
+      // C / B: 2 warm encouraging notes
+      tone(330, t, 0.24, 0.14, 'sine', true);
+      tone(440, t + 0.11, 0.30, 0.13, 'sine', true);
+    }
   }
 
   // ---------- DOM ----------
@@ -860,6 +1131,7 @@
 
     state.fallStartTs = performance.now();
     state.startTimeAudio = audioCtx ? audioCtx.currentTime : 0;
+    syncDelayToBpm(mode.bpm);
 
     menuScreen.classList.add('hidden');
     resultScreen.classList.add('hidden');
@@ -880,23 +1152,43 @@
     soundBtn.classList.remove('hidden');
   }
 
-  // ---------- Audio Scheduler ----------
+  // ---------- Adaptive Dynamic Music Scheduler (x1 -> x2 -> x4 -> x8) ----------
+  const ARP_SEQ = [0, 3, 7, 10, 12, 10, 7, 3];
   function scheduleAudio(nowSec) {
     if (!audioCtx || audioCtx.state !== 'running') return;
-    const stepDur = (60 / state.mode.bpm) / 2;
+    const stepDur = (60 / state.mode.bpm) / 2; // 8th note grid
     const lookahead = 0.12;
+    const m = state.mult;
     while (state.nextStepIndex * stepDur <= nowSec + lookahead) {
       const stepSec = state.nextStepIndex * stepDur;
       if (stepSec > state.mode.duration + 0.1) break;
       const t = state.startTimeAudio + stepSec;
       const s = state.nextStepIndex % 8;
-      if (s === 0 || s === 4) { playKick(t); state.beatPulse = Math.max(state.beatPulse, 1.0); }
-      if (s === 2 || s === 6) { playSnare(t); state.beatPulse = Math.max(state.beatPulse, 0.72); }
-      playHat(t, s % 2 === 1);
+
+      if (s === 0 || s === 4) { playKick(t, m); state.beatPulse = Math.max(state.beatPulse, 1.0); }
+      if (s === 2 || s === 6) { playSnare(t, m); state.beatPulse = Math.max(state.beatPulse, 0.72); }
+
+      // x2+: driving 8th hi-hat groove
+      if (m >= 2 || s % 2 === 1) {
+        playHat(t, s % 2 === 1, m >= 4 ? 0.10 : 0.085);
+      }
+      // x4+: subtle 16th shaker hat between steps
+      if (m >= 4) {
+        playHat(t + stepDur * 0.5, false, 0.048);
+      }
+
+      // Bassline (filter opens dynamically with multiplier)
       if (s === 0 || s === 3 || s === 4 || s === 7) {
         const bi = Math.floor(state.nextStepIndex / 2) % state.mode.bassSeq.length;
-        playBass(t, state.mode.bassSeq[bi], stepDur * 1.15);
+        playBass(t, state.mode.bassSeq[bi], stepDur * 1.15, m);
       }
+
+      // x4+: detuned Synth Arp / Chord Stab (wider & brighter at x8!)
+      if (m >= 4 && (m >= 8 || s % 2 === 0)) {
+        const ai = state.nextStepIndex % ARP_SEQ.length;
+        playSynthArp(t, ARP_SEQ[ai], stepDur * (m >= 8 ? 0.85 : 1.05), m);
+      }
+
       state.nextStepIndex++;
     }
   }
@@ -1115,6 +1407,8 @@
 
     try { if (navigator.vibrate) navigator.vibrate(m >= 8 ? 28 : m >= 4 ? 20 : 12); } catch (_) {}
     playSlashSfx(label === 'PERFECT!' ? 'PERFECT' : label, c, m);
+    if (c === 8 || c === 18 || c === 28) playPreTierRiser();
+    if (tieredUp) playTierUpFanfare(m);
     spawnHalves(bestNote, pos.x, pos.y, hz.size * (m >= 4 ? 0.98 : 0.88));
 
     // Show live +POINTS popup clearly!
@@ -1224,6 +1518,7 @@
       : 'นักฟันฝึกหัดป้ายแดง';
 
     const lb = recordScore(state.mode.id, state.score, rank, state.maxCombo);
+    playRankReveal(rank);
 
     // Populate Honest Local Top 3 UI
     myRankLabel.textContent = `รอบนี้: อันดับ #${lb.placement} (ในเครื่องนี้)`;
