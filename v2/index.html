@@ -1406,11 +1406,12 @@
       state.trails.push({ x1: hz.cx - m.dx * 112, y1: hz.cy - m.dy * 112, x2: hz.cx + m.dx * 112, y2: hz.cy + m.dy * 112, color: baseColor.trail, life: 1.0 });
     }
 
+    const hitWindow = Math.max(0.16, Math.min(0.28, 0.28 / Math.sqrt(state.speedFactor)));
     let bestNote = null, bestAbs = Infinity;
     for (const n of state.notes) {
       if (n.resolved) continue;
       const diff = Math.abs(n.hitTime - nowSec);
-      if (diff <= 0.30 && diff < bestAbs) { bestAbs = diff; bestNote = n; }
+      if (diff <= hitWindow && diff < bestAbs) { bestAbs = diff; bestNote = n; }
     }
     if (!bestNote) return;
 
@@ -1535,26 +1536,28 @@
     }
   }
 
-  // ---------- Pointer & Keyboard Input ----------
-  let ptrActive = false, ptrStart = null;
+  // ---------- Pointer & Keyboard Input (1 Swipe = 1 Slash) ----------
+  let ptrActive = false, ptrStart = null, ptrTriggered = false;
   canvas.addEventListener('pointerdown', (e) => {
     if (state.phase !== 'playing') return;
     ensureAudio();
     ptrActive = true;
+    ptrTriggered = false;
     ptrStart = { x: e.clientX, y: e.clientY };
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!ptrActive || state.phase !== 'playing') return;
+    if (!ptrActive || ptrTriggered || state.phase !== 'playing') return;
     const dx = e.clientX - ptrStart.x, dy = e.clientY - ptrStart.y;
     if (Math.hypot(dx, dy) >= 28) {
+      ptrTriggered = true;
       const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
       performSlash(dir, ptrStart, { x: e.clientX, y: e.clientY });
-      ptrStart = { x: e.clientX, y: e.clientY };
     }
   });
-  canvas.addEventListener('pointerup', () => { ptrActive = false; ptrStart = null; });
-  canvas.addEventListener('pointercancel', () => { ptrActive = false; ptrStart = null; });
+  function endPtr() { ptrActive = false; ptrTriggered = false; ptrStart = null; }
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
 
   window.addEventListener('keydown', (e) => {
     if (state.phase === 'playing') {
