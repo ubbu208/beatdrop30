@@ -7,11 +7,11 @@
 <style>
   :root {
     --bg: #070913;
-    --panel: rgba(13, 18, 36, 0.86);
+    --panel: rgba(13, 18, 36, 0.88);
     --text: #f2f7ff;
     --muted: #8ea4c8;
     --accent: #00f0ff;
-    --accent-soft: rgba(0, 240, 255, 0.16);
+    --accent-soft: rgba(0, 240, 255, 0.18);
     --gold: #ffd166;
     --danger: #ff4d6d;
   }
@@ -65,7 +65,7 @@
     right: 12px;
     z-index: 25;
     border: 1px solid rgba(255,255,255,0.2);
-    background: rgba(10, 14, 28, 0.78);
+    background: rgba(10, 14, 28, 0.8);
     color: var(--text);
     border-radius: 999px;
     padding: 8px 13px;
@@ -74,19 +74,21 @@
     cursor: pointer;
     backdrop-filter: blur(8px);
   }
-
   .top-right-btn:active { transform: scale(0.95); }
 
   .overlay {
     position: relative;
     z-index: 10;
     width: 100%;
-    max-width: 390px;
-    padding: 20px 18px;
+    max-width: 400px;
+    max-height: 100%;
+    padding: 18px 16px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .brand {
@@ -133,7 +135,6 @@
     cursor: pointer;
     transition: transform 0.12s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   }
-
   .color-btn:active { transform: scale(0.96); }
   .color-btn.active {
     border-color: var(--c);
@@ -169,7 +170,6 @@
     cursor: pointer;
     transition: transform 0.12s ease, border-color 0.18s ease, background 0.18s ease;
   }
-
   .diff-btn:active { transform: scale(0.98); }
   .diff-btn.active {
     border-color: var(--accent);
@@ -177,23 +177,15 @@
     box-shadow: 0 0 20px var(--accent-soft);
   }
 
-  .diff-name {
-    font-size: 18px;
-    font-weight: 900;
-  }
-
-  .diff-meta {
-    font-size: 12px;
-    color: var(--muted);
-    font-weight: 600;
-  }
+  .diff-name { font-size: 18px; font-weight: 900; }
+  .diff-meta { font-size: 12px; color: var(--muted); font-weight: 600; }
 
   .primary-btn {
     width: 100%;
     border: none;
     border-radius: 18px;
-    padding: 16px 20px;
-    font-size: 19px;
+    padding: 15px 20px;
+    font-size: 18px;
     font-weight: 900;
     color: #06101e;
     background: var(--accent);
@@ -201,7 +193,6 @@
     cursor: pointer;
     transition: transform 0.12s ease, filter 0.15s ease;
   }
-
   .primary-btn:active { transform: scale(0.97); }
   .primary-btn:hover { filter: brightness(1.08); }
 
@@ -209,14 +200,13 @@
     width: 100%;
     border: 1px solid rgba(255,255,255,0.2);
     border-radius: 14px;
-    padding: 12px 14px;
+    padding: 11px 14px;
     font-size: 14px;
     font-weight: 700;
     color: var(--text);
     background: rgba(255,255,255,0.07);
     cursor: pointer;
   }
-
   .secondary-btn:active { transform: scale(0.97); }
 
   .btn-row {
@@ -226,7 +216,7 @@
     gap: 8px;
   }
 
-  /* Minimal Play HUD */
+  /* HUD */
   .hud {
     position: absolute;
     top: max(12px, env(safe-area-inset-top));
@@ -237,31 +227,44 @@
     justify-content: space-between;
     align-items: flex-start;
     pointer-events: none;
+    gap: 8px;
   }
 
   .hud-pill {
-    background: rgba(8, 12, 26, 0.72);
-    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(8, 12, 26, 0.74);
+    border: 1px solid rgba(255,255,255,0.14);
     border-radius: 14px;
-    padding: 7px 12px;
+    padding: 6px 12px;
     backdrop-filter: blur(6px);
   }
 
   .hud-score {
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 900;
     font-variant-numeric: tabular-nums;
+    line-height: 1.1;
   }
 
+  .hud-mult {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--accent);
+    letter-spacing: 0.03em;
+    margin-top: 2px;
+    transition: transform 0.1s ease, color 0.18s ease;
+  }
+  .hud-mult.pop { transform: scale(1.3); }
+
   .hud-time {
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 900;
     font-variant-numeric: tabular-nums;
     text-align: center;
   }
 
   .combo-pill {
-    margin-top: 4px;
+    margin-top: 3px;
     padding: 3px 11px;
     border-radius: 999px;
     font-size: 13px;
@@ -270,22 +273,23 @@
     background: var(--accent);
     text-align: center;
     transition: transform 0.1s ease, background 0.2s ease, box-shadow 0.2s ease;
-    box-shadow: 0 0 12px var(--accent-soft);
+    box-shadow: 0 0 14px var(--accent-soft);
   }
-  .combo-pill.pop { transform: scale(1.26); }
-  .combo-pill.tier-hot {
-    background: linear-gradient(90deg, #ff9f1c, #ffd166);
-    box-shadow: 0 0 18px rgba(255, 159, 28, 0.7);
-  }
-  .combo-pill.tier-fever {
-    background: linear-gradient(90deg, #ff2ea6, #ffd166);
+  .combo-pill.pop { transform: scale(1.28); }
+  .combo-pill.tier-2x {
+    background: linear-gradient(90deg, #a855f7, #ff2ea6);
     color: #fff;
-    box-shadow: 0 0 24px rgba(255, 46, 166, 0.85);
+    box-shadow: 0 0 20px rgba(255, 46, 166, 0.72);
   }
-  .combo-pill.tier-overdrive {
+  .combo-pill.tier-4x {
+    background: linear-gradient(90deg, #ff6b35, #ffd166);
+    color: #1c0f00;
+    box-shadow: 0 0 24px rgba(255, 159, 28, 0.85);
+  }
+  .combo-pill.tier-8x {
     background: linear-gradient(90deg, #ffd166, #ff2ea6, #00f0ff);
     color: #06101e;
-    box-shadow: 0 0 30px rgba(255, 209, 102, 0.95);
+    box-shadow: 0 0 32px rgba(255, 209, 102, 0.98);
   }
 
   .quit-btn {
@@ -302,7 +306,7 @@
 
   .progress-wrap {
     position: absolute;
-    top: max(68px, calc(env(safe-area-inset-top) + 56px));
+    top: max(72px, calc(env(safe-area-inset-top) + 60px));
     left: 16px;
     right: 16px;
     height: 5px;
@@ -322,7 +326,7 @@
 
   .hint-bar {
     position: absolute;
-    bottom: max(14px, env(safe-area-inset-bottom));
+    bottom: max(12px, env(safe-area-inset-bottom));
     left: 14px;
     right: 14px;
     text-align: center;
@@ -332,22 +336,71 @@
     pointer-events: none;
   }
 
+  /* Result Panel + Local Top 3 */
+  .lb-card {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 16px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .lb-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+
+  .lb-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.05);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .lb-row.me {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .boss-bar {
+    margin-top: 2px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(255, 209, 102, 0.12);
+    border: 1px solid rgba(255, 209, 102, 0.35);
+    font-size: 12px;
+    color: #ffe8a3;
+    font-weight: 700;
+    text-align: center;
+  }
+
   #resultCardImg {
     width: 100%;
-    max-width: 245px;
+    max-width: 195px;
     aspect-ratio: 9 / 16;
-    border-radius: 18px;
+    border-radius: 16px;
     border: 1px solid rgba(255,255,255,0.2);
-    box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.65);
     user-select: auto;
     -webkit-user-select: auto;
     -webkit-touch-callout: default;
   }
 
   .tiny-note {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--muted);
     text-align: center;
+    line-height: 1.35;
   }
 </style>
 </head>
@@ -361,6 +414,7 @@
   <div id="hud" class="hud hidden">
     <div class="hud-pill">
       <div id="hudScore" class="hud-score">0</div>
+      <div id="hudMult" class="hud-mult">ตัวคูณ x1</div>
     </div>
     <div style="text-align:center;">
       <div id="hudTime" class="hud-time">0:30</div>
@@ -371,13 +425,13 @@
   <div id="progressWrap" class="progress-wrap hidden">
     <div id="progressFill" class="progress-fill"></div>
   </div>
-  <div id="hintBar" class="hint-bar hidden">ปัดนิ้วตามลูกศร (◄ ► ▲ ▼)</div>
+  <div id="hintBar" class="hint-bar hidden">ปัดนิ้วตามลูกศร (◄ ► ▲ ▼) • คอมโบสูงตัวคูณพุ่ง x1 → x2 → x4 → x8</div>
 
   <!-- ULTRA CLEAN MENU -->
   <div id="menuScreen" class="overlay">
     <div class="brand">
       <h1>BEATDROP 30</h1>
-      <span>v2 • Neon Slash</span>
+      <span>v2 • Neon Slash Overdrive</span>
     </div>
 
     <!-- Only 2 Colors -->
@@ -412,14 +466,24 @@
   </div>
 
   <!-- RESULT SCREEN -->
-  <div id="resultScreen" class="overlay hidden" style="gap:12px;">
+  <div id="resultScreen" class="overlay hidden" style="gap:10px; padding-top:12px;">
     <img id="resultCardImg" alt="BeatDrop 30 v2 Result Card 9:16" />
-    <div class="tiny-note">บนมือถือกดค้างที่รูปเพื่อบันทึกได้ทันที</div>
-    <div class="btn-row">
-      <button id="replayBtn" class="primary-btn" style="padding:13px 12px; font-size:16px;" type="button">เล่นอีกรอบ</button>
-      <button id="downloadBtn" class="secondary-btn" type="button">เซฟรูป PNG</button>
+
+    <div class="lb-card">
+      <div class="lb-head">
+        <span id="lbTitle">🏆 อันดับ Top 3 (ในเครื่องนี้)</span>
+        <span id="myRankLabel" style="color:var(--accent);">อันดับ #1</span>
+      </div>
+      <div id="lbRows" style="display:flex; flex-direction:column; gap:5px;"></div>
+      <div id="bossGapBox" class="boss-bar"></div>
     </div>
-    <button id="backBtn" class="secondary-btn" type="button">กลับหน้าแรก</button>
+
+    <div class="tiny-note">สถิติเก็บเฉพาะในเบราว์เซอร์นี้ • กดค้างที่รูปด้านบนเพื่อบันทึกการ์ด 9:16</div>
+    <div class="btn-row">
+      <button id="replayBtn" class="primary-btn" style="padding:12px; font-size:15px;" type="button">🔁 เล่นแก้มือ</button>
+      <button id="downloadBtn" class="secondary-btn" type="button">⬇️ เซฟรูป PNG</button>
+    </div>
+    <button id="backBtn" class="secondary-btn" type="button">🏠 กลับหน้าแรก</button>
   </div>
 </div>
 
@@ -429,46 +493,35 @@
 (() => {
   'use strict';
 
-  // ---------- Config (2 Colors, 3 Real Difficulties) ----------
+  // ---------- Config ----------
+  const STORAGE_KEY = 'beatdrop30_v2_scores_v1';
+
   const COLORS = {
     cyan: {
-      id: 'cyan',
-      label: 'ฟ้านีออน',
-      primary: '#00f0ff',
-      secondary: '#38bdf8',
-      trail: '#b2fbff',
-      soft: 'rgba(0, 240, 255, 0.22)',
-      bgTint: '#0d2240',
-      pitchShift: 0
+      id: 'cyan', label: 'ฟ้านีออน',
+      primary: '#00f0ff', secondary: '#38bdf8', trail: '#c2fbff',
+      soft: 'rgba(0, 240, 255, 0.22)', bgTint: '#0d2240', pitchShift: 0
     },
     magenta: {
-      id: 'magenta',
-      label: 'ชมพูนีออน',
-      primary: '#ff2ea6',
-      secondary: '#c084fc',
-      trail: '#ffb8e1',
-      soft: 'rgba(255, 46, 166, 0.24)',
-      bgTint: '#2b0f35',
-      pitchShift: 3
+      id: 'magenta', label: 'ชมพูนีออน',
+      primary: '#ff2ea6', secondary: '#c084fc', trail: '#ffc2e6',
+      soft: 'rgba(255, 46, 166, 0.24)', bgTint: '#2b0f35', pitchShift: 3
     }
   };
 
   const MODES = {
     easy: {
-      id: 'easy', name: 'ง่าย',
-      duration: 20, bpm: 108, travelTime: 1.75,
+      id: 'easy', name: 'ง่าย', duration: 20, bpm: 108, travelTime: 1.75,
       dirs: ['left', 'right'], density: 0.62,
       bassSeq: [0, 0, 3, 5, 0, 0, 5, 3]
     },
     medium: {
-      id: 'medium', name: 'กลาง',
-      duration: 30, bpm: 124, travelTime: 1.45,
+      id: 'medium', name: 'กลาง', duration: 30, bpm: 124, travelTime: 1.45,
       dirs: ['left', 'right', 'up', 'down'], density: 0.78,
       bassSeq: [0, 0, 5, 3, 7, 5, 3, 2]
     },
     hard: {
-      id: 'hard', name: 'ยากมาก',
-      duration: 30, bpm: 140, travelTime: 1.15,
+      id: 'hard', name: 'ยากมาก', duration: 30, bpm: 140, travelTime: 1.15,
       dirs: ['left', 'right', 'up', 'down'], density: 0.94,
       bassSeq: [0, 7, 5, 3, 0, 10, 7, 5]
     }
@@ -481,7 +534,46 @@
     down:  { label: '▼', dx: 0,  dy: 1,  color: '#10ffb0', keys: ['ArrowDown', 'KeyS'] }
   };
 
-  // ---------- Simple Preferences ----------
+  // Multiplier formula: x1 (0-9), x2 (10-19), x4 (20-29), x8 (30+)
+  function getMultiplier(combo) {
+    if (combo >= 30) return 8;
+    if (combo >= 20) return 4;
+    if (combo >= 10) return 2;
+    return 1;
+  }
+
+  // Honest theoretical max score calculator (for Boss S+ target & recalibrated ranks)
+  function calcMaxPossibleScore(totalNotes) {
+    let total = 0;
+    for (let i = 1; i <= totalNotes; i++) {
+      total += 150 * getMultiplier(i);
+    }
+    return Math.max(150, total);
+  }
+
+  // ---------- Local Top 5 Storage (Honest: in-browser only) ----------
+  function loadScores() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : { easy: [], medium: [], hard: [] };
+    } catch (_) {
+      return { easy: [], medium: [], hard: [] };
+    }
+  }
+
+  function recordScore(modeId, score, rank, maxCombo) {
+    const db = loadScores();
+    const list = Array.isArray(db[modeId]) ? db[modeId] : [];
+    const entry = { score, rank, maxCombo, ts: Date.now() };
+    list.push(entry);
+    list.sort((a, b) => b.score - a.score || b.ts - a.ts);
+    const placement = list.indexOf(entry) + 1;
+    db[modeId] = list.slice(0, 5);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (_) {}
+    return { placement, top3: db[modeId].slice(0, 3), best: db[modeId][0]?.score || score };
+  }
+
+  // ---------- State ----------
   let selectedColor = 'cyan';
   let selectedMode = 'medium';
   let soundOn = true;
@@ -492,7 +584,7 @@
     document.documentElement.style.setProperty('--accent-soft', c.soft);
   }
 
-  // ---------- 808/909 Web Audio Drum Machine (0 KB) ----------
+  // ---------- 808/909 Web Audio Engine (0 KB) ----------
   let audioCtx = null;
   let noiseBuf = null;
 
@@ -557,7 +649,7 @@
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  function playSlashSfx(quality, combo) {
+  function playSlashSfx(quality, combo, mult) {
     if (!soundOn || !audioCtx || !noiseBuf) return;
     const t = audioCtx.currentTime;
     const c = COLORS[selectedColor];
@@ -588,34 +680,23 @@
       o.start(t); o.stop(t + dur + 0.02);
     };
 
-    // Main chime
     playTone(freq, quality === 'PERFECT' ? 0.18 : 0.12, 0.17, 'triangle');
 
-    // HOT (x5+): Punchy sub-boom impact!
-    if (combo >= 5) {
+    // Escalating punchy boom & chord layers tied to multiplier (x2/x4/x8)!
+    if (combo >= 5 || mult >= 2) {
       const bo = audioCtx.createOscillator();
       const bg = audioCtx.createGain();
       bo.type = 'sine';
-      bo.frequency.setValueAtTime(combo >= 20 ? 185 : 155, t);
-      bo.frequency.exponentialRampToValueAtTime(38, t + (combo >= 20 ? 0.24 : 0.17));
-      bg.gain.setValueAtTime(combo >= 20 ? 0.42 : (combo >= 10 ? 0.30 : 0.20), t);
-      bg.gain.exponentialRampToValueAtTime(0.001, t + (combo >= 20 ? 0.26 : 0.19));
+      bo.frequency.setValueAtTime(mult >= 8 ? 200 : mult >= 4 ? 175 : 150, t);
+      bo.frequency.exponentialRampToValueAtTime(36, t + (mult >= 4 ? 0.25 : 0.18));
+      bg.gain.setValueAtTime(mult >= 8 ? 0.45 : mult >= 4 ? 0.34 : 0.22, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + (mult >= 4 ? 0.28 : 0.2));
       bo.connect(bg); bg.connect(audioCtx.destination);
-      bo.start(t); bo.stop(t + 0.28);
+      bo.start(t); bo.stop(t + 0.3);
     }
-
-    // FEVER (x10+): Add bright 5th harmony!
-    if (combo >= 10) {
-      playTone(freq * 1.498, 0.11, 0.21, 'sine');
-    }
-
-    // OVERDRIVE (x20+): Add soaring octave sparkle chord!
-    if (combo >= 20) {
-      playTone(freq * 2.0, 0.09, 0.26, 'sine');
-      if (combo % 5 === 0) {
-        playTone(freq * 2.5, 0.08, 0.32, 'triangle');
-      }
-    }
+    if (mult >= 2) playTone(freq * 1.498, 0.11, 0.22, 'sine');
+    if (mult >= 4) playTone(freq * 2.0, 0.10, 0.26, 'sine');
+    if (mult >= 8 && combo % 2 === 0) playTone(freq * 2.5, 0.08, 0.32, 'triangle');
   }
 
   // ---------- DOM ----------
@@ -628,6 +709,7 @@
   const resultScreen = document.getElementById('resultScreen');
   const hud = document.getElementById('hud');
   const hudScore = document.getElementById('hudScore');
+  const hudMult = document.getElementById('hudMult');
   const hudTime = document.getElementById('hudTime');
   const hudCombo = document.getElementById('hudCombo');
   const progressWrap = document.getElementById('progressWrap');
@@ -642,6 +724,9 @@
   const downloadBtn = document.getElementById('downloadBtn');
   const backBtn = document.getElementById('backBtn');
   const resultCardImg = document.getElementById('resultCardImg');
+  const myRankLabel = document.getElementById('myRankLabel');
+  const lbRows = document.getElementById('lbRows');
+  const bossGapBox = document.getElementById('bossGapBox');
 
   // ---------- Resize ----------
   let W = 0, H = 0, DPR = 1;
@@ -681,6 +766,14 @@
     });
   });
 
+  // ---------- VFX #2: Warp Starfield / Speed Lines Pool (34 lines, 0 KB) ----------
+  const WARP_COUNT = 34;
+  const warpLines = Array.from({ length: WARP_COUNT }, () => ({
+    angle: Math.random() * Math.PI * 2,
+    dist: Math.random(),
+    speed: 0.45 + Math.random() * 0.75
+  }));
+
   // ---------- Game State ----------
   const state = {
     phase: 'menu',
@@ -691,18 +784,21 @@
     nextStepIndex: 0,
     beatPulse: 0,
     hitFlash: 0,
+    hitStop: 0,       // VFX #4: Micro hit-stop (20-35ms)
+    camZoom: 1,       // VFX #4: Zoom punch
+    shake: 0,
     gridOffset: 0,
     score: 0,
     combo: 0,
+    mult: 1,
     maxCombo: 0,
     hits: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 },
     notes: [],
     halves: [],
-    particles: [],
+    sparks: [],       // VFX #3: Velocity-stretched spark streaks (capped pool <= 64)
     rings: [],
     trails: [],
     popups: [],
-    shake: 0,
     lastResult: null,
     lastFrameTs: 0
   };
@@ -733,13 +829,7 @@
       }
       lastDir = dir;
 
-      notes.push({
-        id: b,
-        dir,
-        hitTime,
-        lane: (b % 2 === 0) ? -1 : 1,
-        resolved: false
-      });
+      notes.push({ id: b, dir, hitTime, lane: (b % 2 === 0) ? -1 : 1, resolved: false });
     }
     return notes;
   }
@@ -753,17 +843,20 @@
     state.nextStepIndex = 0;
     state.beatPulse = 0;
     state.hitFlash = 0;
+    state.hitStop = 0;
+    state.camZoom = 1;
+    state.shake = 0;
     state.score = 0;
     state.combo = 0;
+    state.mult = 1;
     state.maxCombo = 0;
     state.hits = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
     state.notes = buildBeatmap(mode);
     state.halves = [];
-    state.particles = [];
+    state.sparks = [];
     state.rings = [];
     state.trails = [];
     state.popups = [];
-    state.shake = 0;
 
     state.fallStartTs = performance.now();
     state.startTimeAudio = audioCtx ? audioCtx.currentTime : 0;
@@ -808,40 +901,46 @@
     }
   }
 
-  // ---------- Hit Zone & Procedural Character Silhouette (0 KB, 60 FPS) ----------
-  function getHitZone() {
+  // ---------- VFX #1: Dynamic Mood Color Escalation ----------
+  function getMoodPalette(mult, baseObj) {
+    if (mult >= 8) {
+      const hue = (performance.now() * 0.09) % 360;
+      return {
+        aura: '#ffd166',
+        grid: `hsla(${hue}, 95%, 64%, 0.28)`,
+        warp: `hsla(${(hue + 40) % 360}, 95%, 70%, 0.28)`,
+        bgTop: '#2d1a06',
+        bar: `hsl(${hue}, 95%, 64%)`
+      };
+    }
+    if (mult >= 4) {
+      return {
+        aura: '#ff9f1c',
+        grid: 'rgba(255, 159, 28, 0.24)',
+        warp: 'rgba(255, 209, 102, 0.22)',
+        bgTop: '#2a160c',
+        bar: '#ff9f1c'
+      };
+    }
+    if (mult >= 2) {
+      return {
+        aura: '#c084fc',
+        grid: 'rgba(192, 132, 252, 0.22)',
+        warp: 'rgba(255, 46, 166, 0.20)',
+        bgTop: '#24103a',
+        bar: '#ff2ea6'
+      };
+    }
     return {
-      cx: W / 2,
-      cy: Math.min(H * 0.72, H - 140),
-      spawnY: Math.max(88, H * 0.18),
-      size: Math.max(76, Math.min(104, W * 0.24))
+      aura: baseObj.primary,
+      grid: hexToRgba(baseObj.primary, state.phase === 'playing' ? 0.18 : 0.10),
+      warp: hexToRgba(baseObj.primary, 0.13),
+      bgTop: baseObj.bgTint,
+      bar: baseObj.primary
     };
   }
 
-  // ---------- Subtle Bottom Equalizer Beat Visualizer (0 KB, never blocks arrows) ----------
-  function drawEqualizerBars(colorObj) {
-    const barCount = 18;
-    const totalW = Math.min(W - 36, 420);
-    const startX = (W - totalW) / 2;
-    const gap = 5;
-    const barW = (totalW - gap * (barCount - 1)) / barCount;
-    const baseY = H - 36;
-    const t = performance.now() * 0.009;
-
-    ctx.save();
-    for (let i = 0; i < barCount; i++) {
-      const centerWeight = 1 - Math.abs(i - (barCount - 1) / 2) / (barCount / 2);
-      const wave = 0.35 + 0.65 * Math.abs(Math.sin(t + i * 0.55));
-      const height = 8 + (state.beatPulse * 38 + state.hitFlash * 28) * wave * (0.4 + centerWeight * 0.6);
-      const x = startX + i * (barW + gap);
-      ctx.fillStyle = hexToRgba(colorObj.primary, 0.22 + centerWeight * 0.28 + state.beatPulse * 0.18);
-      roundRect(ctx, x, baseY - height, barW, height, 4);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // ---------- FX & Slash Logic ----------
+  // ---------- Helpers ----------
   function hexToRgba(hex, a) {
     const h = hex.replace('#', '');
     return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
@@ -857,33 +956,61 @@
     g.closePath();
   }
 
+  function getHitZone() {
+    return {
+      cx: W / 2,
+      cy: Math.min(H * 0.72, H - 140),
+      spawnY: Math.max(92, H * 0.18),
+      size: Math.max(76, Math.min(104, W * 0.24))
+    };
+  }
+
   function getNotePos(note, nowSec, hz) {
     const prog = 1 - (note.hitTime - nowSec) / state.mode.travelTime;
     const cl = Math.max(-0.2, Math.min(1.4, prog));
     const eased = cl < 0 ? 0 : Math.pow(cl, 1.38);
     const laneOffset = note.lane * (hz.size * 0.72) * (0.28 + 0.72 * eased);
-    return {
-      x: hz.cx + laneOffset,
-      y: hz.spawnY + (hz.cy - hz.spawnY) * eased,
-      scale: 0.34 + 0.70 * eased
-    };
+    return { x: hz.cx + laneOffset, y: hz.spawnY + (hz.cy - hz.spawnY) * eased, scale: 0.34 + 0.70 * eased };
+  }
+
+  function drawEqualizerBars(mood) {
+    const barCount = 18;
+    const totalW = Math.min(W - 36, 420);
+    const startX = (W - totalW) / 2;
+    const gap = 5;
+    const barW = (totalW - gap * (barCount - 1)) / barCount;
+    const baseY = H - 34;
+    const t = performance.now() * 0.009;
+    ctx.save();
+    ctx.globalAlpha = 0.42 + (state.mult >= 4 ? 0.22 : 0);
+    ctx.fillStyle = mood.bar;
+    for (let i = 0; i < barCount; i++) {
+      const cw = 1 - Math.abs(i - (barCount - 1) / 2) / (barCount / 2);
+      const wave = 0.32 + 0.68 * Math.abs(Math.sin(t + i * 0.55));
+      const h = 8 + (state.beatPulse * 42 + state.hitFlash * 32) * wave * (0.4 + cw * 0.6);
+      roundRect(ctx, startX + i * (barW + gap), baseY - h, barW, h, 4);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // VFX #3: Spark Streaks (lineTo velocity trails, additive blending, capped pool <= 64)
+  function spawnSparkStreaks(x, y, color, count, power = 1) {
+    for (let i = 0; i < count; i++) {
+      if (state.sparks.length >= 64) state.sparks.shift();
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.48;
+      const spd = (240 + Math.random() * 420) * power;
+      const col = (power >= 1.35 && i % 3 === 0) ? '#ffd166' : (power >= 1.5 && i % 4 === 1 ? '#ffffff' : color);
+      state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, len: 14 + Math.random() * 18 * power, color: col, life: 1.0 });
+    }
+  }
+
+  function spawnRing(x, y, color, maxRadius = 155, width = 8) {
+    state.rings.push({ x, y, color, r: 22, maxR: maxRadius, width, life: 1.0 });
   }
 
   function spawnPopup(text, color, x, y, big = false) {
     state.popups.push({ text, color, x, y, life: 1.0, big });
-  }
-
-  function spawnRing(x, y, color, maxRadius = 150, width = 8) {
-    state.rings.push({ x, y, color, r: 22, maxR: maxRadius, width, life: 1.0 });
-  }
-
-  function spawnBurst(x, y, color, count, power = 1) {
-    for (let i = 0; i < count; i++) {
-      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-      const spd = (120 + Math.random() * 250) * power;
-      const paletteColor = (power > 1.35 && i % 3 === 0) ? '#ffd166' : (power > 1.5 && i % 4 === 1 ? '#ffffff' : color);
-      state.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: (3 + Math.random() * 4.5) * Math.min(1.5, power), color: paletteColor, life: 1.0 });
-    }
   }
 
   function spawnHalves(note, x, y, size) {
@@ -892,26 +1019,27 @@
     for (const side of [-1, 1]) {
       state.halves.push({
         x, y, size, side,
-        vx: px * side * (160 + Math.random() * 80) + m.dx * 75,
-        vy: py * side * 90 - 95,
-        rot: 0, vrot: side * 4.5, life: 1.0, color: m.color
+        vx: px * side * (175 + Math.random() * 90) + m.dx * 85,
+        vy: py * side * 90 - 105,
+        rot: 0, vrot: side * 5.0, life: 1.0, color: m.color
       });
     }
   }
 
+  // ---------- Slash Resolution ----------
   function performSlash(dirName, tStart = null, tEnd = null) {
     if (state.phase !== 'playing') return;
     ensureAudio();
 
-    const colorObj = COLORS[selectedColor];
+    const baseColor = COLORS[selectedColor];
     const hz = getHitZone();
     const nowSec = getClockSec();
 
     if (tStart && tEnd) {
-      state.trails.push({ x1: tStart.x, y1: tStart.y, x2: tEnd.x, y2: tEnd.y, color: colorObj.trail, life: 1.0 });
+      state.trails.push({ x1: tStart.x, y1: tStart.y, x2: tEnd.x, y2: tEnd.y, color: baseColor.trail, life: 1.0 });
     } else {
       const m = DIR_META[dirName];
-      state.trails.push({ x1: hz.cx - m.dx * 105, y1: hz.cy - m.dy * 105, x2: hz.cx + m.dx * 105, y2: hz.cy + m.dy * 105, color: colorObj.trail, life: 1.0 });
+      state.trails.push({ x1: hz.cx - m.dx * 112, y1: hz.cy - m.dy * 112, x2: hz.cx + m.dx * 112, y2: hz.cy + m.dy * 112, color: baseColor.trail, life: 1.0 });
     }
 
     let bestNote = null, bestAbs = Infinity;
@@ -927,88 +1055,106 @@
       bestNote.resolved = true;
       state.hits.MISS++;
       state.combo = 0;
-      playSlashSfx('MISS', 0);
+      state.mult = 1;
+      playSlashSfx('MISS', 0, 1);
       spawnPopup('ผิดทิศ!', '#ff4d6d', pos.x, pos.y - 22);
-      updateHud();
+      updateHud(false, false);
       return;
     }
 
     bestNote.resolved = true;
-    let label = 'GOOD', pts = 60, color = '#34d399';
-    if (bestAbs <= 0.095) { label = 'PERFECT!'; pts = 150; color = colorObj.primary; }
-    else if (bestAbs <= 0.19) { label = 'GREAT'; pts = 100; color = '#ffd166'; }
+    const prevMult = state.mult;
+    let label = 'GOOD', basePts = 60, color = '#34d399';
+    if (bestAbs <= 0.095) { label = 'PERFECT!'; basePts = 150; color = baseColor.primary; }
+    else if (bestAbs <= 0.19) { label = 'GREAT'; basePts = 100; color = '#ffd166'; }
 
     state.combo++;
     if (state.combo > state.maxCombo) state.maxCombo = state.combo;
-    state.score += Math.round(pts * (1 + Math.floor(state.combo / 10) * 0.25));
+    state.mult = getMultiplier(state.combo);
+    const gained = basePts * state.mult;
+    state.score += gained;
     state.hits[label === 'PERFECT!' ? 'PERFECT' : label]++;
 
-    // Escalating "บึ้มๆๆ โอ้โห!" Combo Juice!
+    const tieredUp = state.mult > prevMult;
     const c = state.combo;
+    const m = state.mult;
     const hitColor = DIR_META[bestNote.dir].color;
-    if (c >= 20) {
-      // OVERDRIVE: Triple shockwave, big punch shake, gold/white fireworks!
-      state.hitFlash = Math.min(0.42, state.hitFlash + 0.32);
+
+    // VFX #4: Micro Hit-Stop (22–34ms) + Zoom Punch on PERFECT or Tier-Up!
+    if (tieredUp) {
+      state.hitStop = 0.034;
+      state.camZoom = 1.032;
+    } else if (label === 'PERFECT!') {
+      state.hitStop = 0.020;
+      state.camZoom = Math.max(state.camZoom, m >= 8 ? 1.026 : m >= 4 ? 1.02 : 1.014);
+    }
+
+    // Escalating "บึ้มๆๆ โอ้โห!" Explosions
+    if (m >= 8) {
+      state.hitFlash = Math.min(0.42, state.hitFlash + 0.30);
       state.shake = Math.max(state.shake, 11);
-      spawnRing(pos.x, pos.y, '#ffd166', 230, 12);
-      spawnRing(pos.x, pos.y, hitColor, 175, 8);
-      spawnRing(pos.x, pos.y, '#ffffff', 120, 5);
-      spawnBurst(pos.x, pos.y, hitColor, 52, 1.55);
-    } else if (c >= 10) {
-      // FEVER: Double shockwave, punchy shake, dense sparks!
-      state.hitFlash = Math.min(0.36, state.hitFlash + 0.26);
-      state.shake = Math.max(state.shake, 7);
-      spawnRing(pos.x, pos.y, hitColor, 185, 10);
-      spawnRing(pos.x, pos.y, '#ffd166', 130, 6);
-      spawnBurst(pos.x, pos.y, hitColor, 38, 1.32);
-    } else if (c >= 5) {
-      // HOT: Single shockwave + micro shake!
-      state.hitFlash = Math.min(0.30, state.hitFlash + 0.22);
-      state.shake = Math.max(state.shake, 4);
-      spawnRing(pos.x, pos.y, hitColor, 145, 7);
-      spawnBurst(pos.x, pos.y, hitColor, 28, 1.15);
+      spawnRing(pos.x, pos.y, '#ffd166', 240, 12);
+      spawnRing(pos.x, pos.y, hitColor, 180, 8);
+      spawnRing(pos.x, pos.y, '#ffffff', 125, 5);
+      spawnSparkStreaks(pos.x, pos.y, hitColor, 26, 1.55);
+    } else if (m >= 4) {
+      state.hitFlash = Math.min(0.36, state.hitFlash + 0.25);
+      state.shake = Math.max(state.shake, 7.5);
+      spawnRing(pos.x, pos.y, hitColor, 190, 10);
+      spawnRing(pos.x, pos.y, '#ffd166', 135, 6);
+      spawnSparkStreaks(pos.x, pos.y, hitColor, 22, 1.35);
+    } else if (m >= 2 || c >= 5) {
+      state.hitFlash = Math.min(0.30, state.hitFlash + 0.20);
+      state.shake = Math.max(state.shake, 4.5);
+      spawnRing(pos.x, pos.y, hitColor, 150, 7);
+      spawnSparkStreaks(pos.x, pos.y, hitColor, 16, 1.15);
     } else {
-      state.hitFlash = Math.min(0.24, state.hitFlash + 0.16);
-      spawnBurst(pos.x, pos.y, hitColor, label === 'PERFECT!' ? 20 : 13, 1.0);
+      state.hitFlash = Math.min(0.22, state.hitFlash + 0.14);
+      spawnSparkStreaks(pos.x, pos.y, hitColor, label === 'PERFECT!' ? 14 : 9, 0.95);
     }
 
-    try { if (navigator.vibrate) navigator.vibrate(c >= 20 ? 28 : c >= 10 ? 20 : 12); } catch (_) {}
-    playSlashSfx(label === 'PERFECT!' ? 'PERFECT' : label, c);
-    spawnHalves(bestNote, pos.x, pos.y, hz.size * (c >= 10 ? 0.98 : 0.88));
-    spawnPopup(label, color, pos.x, pos.y - 24, c >= 10 && label === 'PERFECT!');
+    try { if (navigator.vibrate) navigator.vibrate(m >= 8 ? 28 : m >= 4 ? 20 : 12); } catch (_) {}
+    playSlashSfx(label === 'PERFECT!' ? 'PERFECT' : label, c, m);
+    spawnHalves(bestNote, pos.x, pos.y, hz.size * (m >= 4 ? 0.98 : 0.88));
 
-    // Big hype callouts every 5 combos!
-    if (c > 0 && c % 5 === 0) {
-      const hypeMap = [
-        [25, `👑 เทพจัด!! x${c}`, '#ffd166'],
-        [20, `🚀 โอ้โห!! x${c}`, '#ffd166'],
-        [15, `💥 บึ้ม!! x${c}`, '#ff2ea6'],
-        [10, `⚡ FEVER x${c}!`, '#ffd166'],
-        [5,  `🔥 HOT x${c}!`, '#ff9f1c']
-      ];
-      const match = hypeMap.find(([th]) => c >= th);
-      if (match) spawnPopup(match[1], match[2], hz.cx, hz.cy - hz.size * 1.45, true);
+    // Show live +POINTS popup clearly!
+    spawnPopup(`${label} +${gained.toLocaleString()}`, color, pos.x, pos.y - 26, m >= 4 && label === 'PERFECT!');
+
+    // Tier-up callouts!
+    if (tieredUp) {
+      const txt = m === 8 ? '👑 OVERDRIVE x8!' : m === 4 ? '🚀 โอ้โห!! x4!' : '⚡ FEVER x2!';
+      spawnPopup(txt, '#ffd166', hz.cx, hz.cy - hz.size * 1.5, true);
+    } else if (c > 0 && c % 5 === 0) {
+      const hype = c >= 35 ? `🔥 หยุดไม่อยู่ x${c}!` : c >= 25 ? `💥 บึ้ม!! x${c}` : c >= 15 ? `⚡ ไฟลุก x${c}` : `🔥 HOT x${c}!`;
+      spawnPopup(hype, m >= 4 ? '#ffd166' : '#ff9f1c', hz.cx, hz.cy - hz.size * 1.45, true);
     }
 
-    updateHud(true);
+    updateHud(true, tieredUp);
   }
 
-  let popTimer = null;
-  function updateHud(bounceCombo = false) {
+  let popTimer = null, multTimer = null;
+  function updateHud(bounceCombo = false, bounceMult = false) {
     hudScore.textContent = state.score.toLocaleString();
+    hudMult.textContent = `ตัวคูณ x${state.mult}`;
+    hudMult.style.color = state.mult >= 8 ? '#ffd166' : state.mult >= 4 ? '#ff9f1c' : state.mult >= 2 ? '#ff2ea6' : COLORS[selectedColor].primary;
+    if (bounceMult) {
+      hudMult.classList.add('pop');
+      clearTimeout(multTimer);
+      multTimer = setTimeout(() => hudMult.classList.remove('pop'), 160);
+    }
+
     const sec = Math.ceil(Math.max(0, state.mode.duration - state.elapsed));
     hudTime.textContent = `0:${String(sec).padStart(2, '0')}`;
     progressFill.style.width = `${Math.min(100, (state.elapsed / state.mode.duration) * 100)}%`;
 
-    hudCombo.classList.remove('tier-hot', 'tier-fever', 'tier-overdrive');
+    hudCombo.classList.remove('tier-2x', 'tier-4x', 'tier-8x');
     if (state.combo >= 3) {
       hudCombo.classList.remove('hidden');
-      const icon = state.combo >= 20 ? '👑 ' : state.combo >= 10 ? '⚡ ' : state.combo >= 5 ? '🔥 ' : '';
+      const icon = state.mult >= 8 ? '👑 ' : state.mult >= 4 ? '🔥 ' : state.mult >= 2 ? '⚡ ' : '';
       hudCombo.textContent = `${icon}x${state.combo}`;
-      if (state.combo >= 20) hudCombo.classList.add('tier-overdrive');
-      else if (state.combo >= 10) hudCombo.classList.add('tier-fever');
-      else if (state.combo >= 5) hudCombo.classList.add('tier-hot');
-
+      if (state.mult >= 8) hudCombo.classList.add('tier-8x');
+      else if (state.mult >= 4) hudCombo.classList.add('tier-4x');
+      else if (state.mult >= 2) hudCombo.classList.add('tier-2x');
       if (bounceCombo) {
         hudCombo.classList.add('pop');
         clearTimeout(popTimer);
@@ -1051,7 +1197,7 @@
     }
   });
 
-  // ---------- Result Card (9:16 Safe Zone) ----------
+  // ---------- Finish Game, Recalibrated Ranks & Honest Local Top 3 ----------
   function finishGame() {
     state.phase = 'result';
     hud.classList.add('hidden');
@@ -1060,11 +1206,16 @@
 
     const total = state.hits.PERFECT + state.hits.GREAT + state.hits.GOOD + state.hits.MISS;
     const acc = total === 0 ? 0 : Math.round(((state.hits.PERFECT + state.hits.GREAT * 0.8 + state.hits.GOOD * 0.55) / total) * 100);
+    const maxScore = calcMaxPossibleScore(total);
+    const scorePct = Math.round((state.score / maxScore) * 100);
+    const bossTarget = Math.round(maxScore * 0.80);
+
+    // Recalibrated ranks for x8 multiplier: requires BOTH accuracy & combo mastery!
     let rank = 'C';
-    if (acc >= 96 && state.hits.MISS === 0) rank = 'S+';
-    else if (acc >= 88) rank = 'S';
-    else if (acc >= 75) rank = 'A';
-    else if (acc >= 55) rank = 'B';
+    if (acc >= 95 && state.hits.MISS === 0 && scorePct >= 75) rank = 'S+';
+    else if (acc >= 86 && scorePct >= 50) rank = 'S';
+    else if (acc >= 72 && scorePct >= 28) rank = 'A';
+    else if (acc >= 52) rank = 'B';
 
     const title = rank === 'S+' ? 'เทพแห่งใบมีดนีออน'
       : rank === 'S' ? 'สายฟ้าฟาดหน้าจอ'
@@ -1072,6 +1223,34 @@
       : acc < 45 ? 'ดาบแสงหรือไม้ปัดแมลง?'
       : 'นักฟันฝึกหัดป้ายแดง';
 
+    const lb = recordScore(state.mode.id, state.score, rank, state.maxCombo);
+
+    // Populate Honest Local Top 3 UI
+    myRankLabel.textContent = `รอบนี้: อันดับ #${lb.placement} (ในเครื่องนี้)`;
+    lbRows.innerHTML = '';
+    const medals = ['🥇 ที่ 1', '🥈 ที่ 2', '🥉 ที่ 3'];
+    for (let i = 0; i < 3; i++) {
+      const rowData = lb.top3[i];
+      const div = document.createElement('div');
+      const isMe = rowData && rowData.score === state.score && lb.placement === i + 1;
+      div.className = 'lb-row' + (isMe ? ' me' : '');
+      div.innerHTML = rowData
+        ? `<span>${medals[i]} • แรงก์ ${rowData.rank}</span><span>${rowData.score.toLocaleString()} คะแนน</span>`
+        : `<span style="color:var(--muted);">${medals[i]}</span><span style="color:var(--muted);">ยังไม่มีสถิติ</span>`;
+      lbRows.appendChild(div);
+    }
+
+    if (state.score >= bossTarget) {
+      bossGapBox.textContent = `👑 ทะลุเป้าระดับบอส (${bossTarget.toLocaleString()}) แล้ว!`;
+    } else {
+      const diffBoss = bossTarget - state.score;
+      const diffFirst = lb.best - state.score;
+      bossGapBox.textContent = diffFirst > 0
+        ? `ขาดอีก ${diffFirst.toLocaleString()} แซงที่ 1 • เป้าระดับบอส: ${bossTarget.toLocaleString()} (ขาด ${diffBoss.toLocaleString()})`
+        : `เป้าระดับบอส (S+): ${bossTarget.toLocaleString()} — ขาดอีก ${diffBoss.toLocaleString()} คะแนน!`;
+    }
+
+    // 9:16 Result Card Canvas
     const c = COLORS[selectedColor];
     const g = cardCanvas.getContext('2d');
     const CW = 1080, CH = 1920;
@@ -1098,28 +1277,32 @@
     g.fillText('BEATDROP 30 v2', CW / 2, 345);
 
     g.fillStyle = '#9bb0d3';
-    g.font = '700 36px -apple-system, sans-serif';
-    g.fillText(`ระดับ: ${state.mode.name}`, CW / 2, 415);
+    g.font = '700 34px -apple-system, sans-serif';
+    g.fillText(`ระดับ: ${state.mode.name}  •  อันดับ #${lb.placement} (ในเครื่อง)`, CW / 2, 415);
 
     g.fillStyle = rank === 'S+' ? '#ffd166' : '#ffffff';
     g.font = '900 180px -apple-system, sans-serif';
-    g.fillText(rank, CW / 2, 680);
+    g.fillText(rank, CW / 2, 675);
 
     g.fillStyle = '#ffffff';
-    g.font = '900 96px -apple-system, sans-serif';
-    g.fillText(state.score.toLocaleString(), CW / 2, 860);
+    g.font = '900 100px -apple-system, sans-serif';
+    g.fillText(state.score.toLocaleString(), CW / 2, 855);
 
     g.fillStyle = '#9bb0d3';
     g.font = '600 34px -apple-system, sans-serif';
-    g.fillText(`แม่นยำ ${acc}%   •   COMBO สูงสุด x${state.maxCombo}`, CW / 2, 955);
+    g.fillText(`แม่นยำ ${acc}%   •   COMBO สูงสุด x${state.maxCombo}`, CW / 2, 950);
 
     g.fillStyle = rank === 'S+' ? '#ffe8a3' : c.trail;
     g.font = '900 56px -apple-system, "Noto Sans Thai", sans-serif';
-    g.fillText(`"${title}"`, CW / 2, 1180);
+    g.fillText(`"${title}"`, CW / 2, 1170);
+
+    g.fillStyle = 'rgba(255,209,102,0.85)';
+    g.font = '700 32px -apple-system, sans-serif';
+    g.fillText(`เป้าระดับบอส: ${bossTarget.toLocaleString()} คะแนน`, CW / 2, 1280);
 
     g.fillStyle = 'rgba(255,255,255,0.5)';
-    g.font = '600 30px -apple-system, sans-serif';
-    g.fillText(`สีใบมีด: ${c.label}`, CW / 2, 1520);
+    g.font = '600 28px -apple-system, sans-serif';
+    g.fillText(`สีใบมีด: ${c.label}  •  ตัวคูณสูงสุด x8`, CW / 2, 1520);
 
     state.lastResult = { rank };
     resultCardImg.src = cardCanvas.toDataURL('image/png');
@@ -1128,79 +1311,108 @@
 
   // ---------- Render Loop ----------
   function loop(ts) {
-    const dt = state.lastFrameTs ? Math.min(0.05, (ts - state.lastFrameTs) / 1000) : 0.016;
+    const rawDt = state.lastFrameTs ? Math.min(0.05, (ts - state.lastFrameTs) / 1000) : 0.016;
     state.lastFrameTs = ts;
-    state.beatPulse = Math.max(0, state.beatPulse - dt * 3.4);
-    state.hitFlash = Math.max(0, state.hitFlash - dt * 2.8);
-    state.shake = Math.max(0, state.shake - dt * 36);
+
+    // VFX #4: Micro hit-stop pauses motion slightly while keeping trails/glows alive
+    let dt = rawDt;
+    if (state.hitStop > 0) {
+      state.hitStop = Math.max(0, state.hitStop - rawDt);
+      dt = rawDt * 0.25;
+    }
+
+    state.beatPulse = Math.max(0, state.beatPulse - rawDt * 3.4);
+    state.hitFlash = Math.max(0, state.hitFlash - rawDt * 2.8);
+    state.shake = Math.max(0, state.shake - rawDt * 38);
+    state.camZoom += (1 - state.camZoom) * Math.min(1, rawDt * 12);
 
     const shakeX = state.shake > 0.2 ? (Math.random() * 2 - 1) * state.shake : 0;
     const shakeY = state.shake > 0.2 ? (Math.random() * 2 - 1) * state.shake : 0;
 
-    ctx.save();
-    ctx.translate(shakeX, shakeY);
+    const baseColor = COLORS[selectedColor];
+    const mood = getMoodPalette(state.phase === 'playing' ? state.mult : 1, baseColor);
 
-    const colorObj = COLORS[selectedColor];
-    const grad = ctx.createRadialGradient(W / 2, H * 0.22, 10, W / 2, H * 0.5, Math.max(W, H) * 0.8);
-    grad.addColorStop(0, colorObj.bgTint);
+    ctx.save();
+    ctx.translate(W / 2 + shakeX, H / 2 + shakeY);
+    ctx.scale(state.camZoom, state.camZoom);
+    ctx.translate(-W / 2, -H / 2);
+
+    // Layer 0: Gradient BG + Safe Mood Pulse
+    const grad = ctx.createRadialGradient(W / 2, H * 0.22, 10, W / 2, H * 0.5, Math.max(W, H) * 0.85);
+    grad.addColorStop(0, mood.bgTop);
     grad.addColorStop(0.55, '#070a15');
     grad.addColorStop(1, '#03040a');
     ctx.fillStyle = grad;
-    ctx.fillRect(-16, -16, W + 32, H + 32);
+    ctx.fillRect(-30, -30, W + 60, H + 60);
 
-    // Subtle safe pulse
     if (state.beatPulse > 0.01 || state.hitFlash > 0.01) {
-      ctx.fillStyle = hexToRgba(colorObj.primary, Math.min(0.14, state.beatPulse * 0.07 + state.hitFlash * 0.14));
-      ctx.fillRect(-16, -16, W + 32, H + 32);
+      ctx.fillStyle = hexToRgba(mood.aura.startsWith('#') ? mood.aura : baseColor.primary, Math.min(0.14, state.beatPulse * 0.07 + state.hitFlash * 0.14));
+      ctx.fillRect(-30, -30, W + 60, H + 60);
     }
 
-    // Escalating Combo Side Aura Rails (safe glow, zero strobe!)
-    if (state.phase === 'playing' && state.combo >= 5) {
-      const auraColor = state.combo >= 20 ? '#ffd166' : state.combo >= 10 ? '#ff2ea6' : '#ff9f1c';
-      const intensity = Math.min(0.45, 0.12 + (state.combo - 5) * 0.014 + state.beatPulse * 0.12);
-      const edgeW = state.combo >= 20 ? 52 : state.combo >= 10 ? 38 : 26;
-      const lg = ctx.createLinearGradient(0, 0, edgeW, 0);
-      lg.addColorStop(0, hexToRgba(auraColor, intensity));
-      lg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = lg;
-      ctx.fillRect(0, 0, edgeW, H);
-      const rg = ctx.createLinearGradient(W, 0, W - edgeW, 0);
-      rg.addColorStop(0, hexToRgba(auraColor, intensity));
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(W - edgeW, 0, edgeW, H);
+    // Layer 1: VFX #2 Warp Starfield / Speed Lines (additive, low opacity)
+    const warpMult = state.phase === 'playing' ? (0.6 + state.mult * 0.35 + state.beatPulse * 0.6) : 0.35;
+    const vanishY = Math.max(92, H * 0.18);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = mood.warp;
+    ctx.lineWidth = state.mult >= 4 ? 2.2 : 1.4;
+    for (const wl of warpLines) {
+      wl.dist += dt * wl.speed * warpMult * 0.55;
+      if (wl.dist > 1.25) { wl.dist = 0.02; wl.angle = Math.random() * Math.PI * 2; }
+      const r1 = Math.pow(wl.dist, 1.9) * Math.max(W, H) * 0.72;
+      const r2 = r1 + 14 + wl.dist * (26 + state.mult * 7);
+      const sx = W / 2 + Math.cos(wl.angle) * r1;
+      const sy = vanishY + Math.sin(wl.angle) * r1;
+      const ex = W / 2 + Math.cos(wl.angle) * r2;
+      const ey = vanishY + Math.sin(wl.angle) * r2;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
     }
+    ctx.restore();
 
-    // Minimal grid
-    const horizonY = Math.max(88, H * 0.18);
+    // Perspective Grid
     state.gridOffset = (state.gridOffset + dt * (state.phase === 'playing' ? state.mode.bpm * 0.011 : 0.35)) % 1;
     ctx.save();
-    ctx.strokeStyle = hexToRgba(colorObj.primary, state.phase === 'playing' ? 0.18 : 0.10);
+    ctx.strokeStyle = mood.grid;
     ctx.lineWidth = 1.4;
     for (let i = -4; i <= 4; i++) {
       ctx.beginPath();
-      ctx.moveTo(W / 2 + i * 28, horizonY);
+      ctx.moveTo(W / 2 + i * 28, vanishY);
       ctx.lineTo(W / 2 + i * Math.max(135, W * 0.26), H);
       ctx.stroke();
     }
     for (let i = 0; i < 8; i++) {
-      const y = horizonY + Math.pow((i + state.gridOffset) / 8, 2.05) * (H - horizonY);
+      const y = vanishY + Math.pow((i + state.gridOffset) / 8, 2.05) * (H - vanishY);
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
     ctx.restore();
 
+    // Escalating Combo Side Aura Rails
+    if (state.phase === 'playing' && (state.combo >= 5 || state.mult >= 2)) {
+      const intensity = Math.min(0.48, 0.14 + state.mult * 0.035 + state.beatPulse * 0.12);
+      const edgeW = state.mult >= 8 ? 56 : state.mult >= 4 ? 42 : 28;
+      const lg = ctx.createLinearGradient(0, 0, edgeW, 0);
+      lg.addColorStop(0, hexToRgba(mood.aura, intensity));
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, edgeW, H);
+      const rg = ctx.createLinearGradient(W, 0, W - edgeW, 0);
+      rg.addColorStop(0, hexToRgba(mood.aura, intensity));
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg; ctx.fillRect(W - edgeW, 0, edgeW, H);
+    }
+
     const hz = getHitZone();
 
     if (state.phase === 'playing') {
-      drawEqualizerBars(colorObj);
+      drawEqualizerBars(mood);
 
       const nowSec = getClockSec();
       state.elapsed = nowSec;
       scheduleAudio(nowSec);
 
-      // Target guide line
+      // Target Guide Line
       ctx.save();
-      ctx.strokeStyle = hexToRgba(colorObj.primary, 0.42);
+      ctx.strokeStyle = hexToRgba(mood.aura, 0.45);
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(hz.cx - hz.size * 1.5, hz.cy);
@@ -1208,48 +1420,7 @@
       ctx.stroke();
       ctx.restore();
 
-      // Notes (in front of character — crisp & high contrast!)
-      for (let i = state.notes.length - 1; i >= 0; i--) {
-        const n = state.notes[i];
-        if (n.resolved) continue;
-        if (nowSec - n.hitTime > 0.32) {
-          n.resolved = true;
-          state.hits.MISS++;
-          state.combo = 0;
-          const p = getNotePos(n, nowSec, hz);
-          spawnPopup('MISS', '#ff4d6d', p.x, Math.min(H - 80, p.y));
-          updateHud();
-          continue;
-        }
-        const dtHit = n.hitTime - nowSec;
-        if (dtHit <= state.mode.travelTime) {
-          const p = getNotePos(n, nowSec, hz);
-          const alpha = Math.min(1, (state.mode.travelTime - dtHit) * 3.5);
-          const sz = hz.size * 0.92;
-          const m = DIR_META[n.dir];
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.translate(p.x, p.y);
-          ctx.scale(p.scale, p.scale);
-          ctx.shadowColor = m.color;
-          ctx.shadowBlur = 18;
-          ctx.fillStyle = '#0d1328';
-          ctx.strokeStyle = m.color;
-          ctx.lineWidth = 4;
-          roundRect(ctx, -sz/2, -sz/2, sz, sz, sz * 0.22);
-          ctx.fill();
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `900 ${Math.round(sz * 0.5)}px -apple-system, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(m.label, 0, 2);
-          ctx.restore();
-        }
-      }
-
-      // Sliced halves
+      // Layer 2: Sliced Halves, Shockwave Rings, Additive Spark Streaks & Plasma Ribbons
       for (let i = state.halves.length - 1; i >= 0; i--) {
         const h = state.halves[i];
         h.x += h.vx * dt; h.y += h.vy * dt; h.vy += 460 * dt; h.rot += h.vrot * dt; h.life -= dt * 2.2;
@@ -1267,71 +1438,106 @@
         ctx.restore();
       }
 
-      // Shockwave rings (บึ้มๆๆ!)
+      // Additive energy layer (no heavy shadowBlur per particle!)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       for (let i = state.rings.length - 1; i >= 0; i--) {
         const rg = state.rings[i];
-        rg.life -= dt * 2.5;
-        rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 11);
+        rg.life -= rawDt * 2.5;
+        rg.r += (rg.maxR - rg.r) * Math.min(1, rawDt * 11);
         if (rg.life <= 0) { state.rings.splice(i, 1); continue; }
-        ctx.save();
-        ctx.globalAlpha = rg.life * 0.9;
+        ctx.globalAlpha = rg.life * 0.85;
         ctx.strokeStyle = rg.color;
         ctx.lineWidth = Math.max(1.5, rg.width * rg.life);
-        ctx.shadowColor = rg.color;
-        ctx.shadowBlur = 18;
-        ctx.beginPath();
-        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
       }
 
-      // Particles
-      for (let i = state.particles.length - 1; i >= 0; i--) {
-        const p = state.particles[i];
-        p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.life -= dt * 2.2;
-        if (p.life <= 0) { state.particles.splice(i, 1); continue; }
-        ctx.save();
-        ctx.globalAlpha = p.life;
-        ctx.fillStyle = p.color;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+      // VFX #3: Velocity-stretched Spark Streaks
+      ctx.lineCap = 'round';
+      for (let i = state.sparks.length - 1; i >= 0; i--) {
+        const sp = state.sparks[i];
+        sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+        sp.vx *= 0.94; sp.vy *= 0.94;
+        sp.life -= rawDt * 2.7;
+        if (sp.life <= 0) { state.sparks.splice(i, 1); continue; }
+        const spd = Math.hypot(sp.vx, sp.vy) || 1;
+        const tx = sp.x - (sp.vx / spd) * sp.len * sp.life;
+        const ty = sp.y - (sp.vy / spd) * sp.len * sp.life;
+        ctx.globalAlpha = sp.life;
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = 3.2 * sp.life;
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(sp.x, sp.y); ctx.stroke();
       }
 
-      // Slash trails (outer neon glow + crisp white core)
+      // Additive Plasma Slash Ribbons
       for (let i = state.trails.length - 1; i >= 0; i--) {
         const tr = state.trails[i];
-        tr.life -= dt * 4.2;
+        tr.life -= rawDt * 4.2;
         if (tr.life <= 0) { state.trails.splice(i, 1); continue; }
-        ctx.save();
-        ctx.globalAlpha = tr.life;
-        ctx.lineCap = 'round';
+        ctx.globalAlpha = tr.life * 0.9;
         ctx.strokeStyle = tr.color;
-        ctx.lineWidth = 18 * tr.life;
-        ctx.shadowColor = colorObj.primary;
-        ctx.shadowBlur = 26;
+        ctx.lineWidth = (20 + state.mult * 1.4) * tr.life;
         ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
-        ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 5 * tr.life;
         ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
-        ctx.restore();
+      }
+      ctx.restore();
+
+      // Layer 3 (TOP): Incoming Directional Arrows — ALWAYS sharpest & brightest!
+      for (let i = state.notes.length - 1; i >= 0; i--) {
+        const n = state.notes[i];
+        if (n.resolved) continue;
+        if (nowSec - n.hitTime > 0.32) {
+          n.resolved = true;
+          state.hits.MISS++;
+          state.combo = 0;
+          state.mult = 1;
+          const p = getNotePos(n, nowSec, hz);
+          spawnPopup('MISS', '#ff4d6d', p.x, Math.min(H - 80, p.y));
+          updateHud(false, false);
+          continue;
+        }
+        const dtHit = n.hitTime - nowSec;
+        if (dtHit <= state.mode.travelTime) {
+          const p = getNotePos(n, nowSec, hz);
+          const alpha = Math.min(1, (state.mode.travelTime - dtHit) * 3.5);
+          const sz = hz.size * 0.92;
+          const m = DIR_META[n.dir];
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          ctx.scale(p.scale, p.scale);
+          ctx.fillStyle = '#090e22';
+          ctx.strokeStyle = m.color;
+          ctx.lineWidth = 4.5;
+          roundRect(ctx, -sz/2, -sz/2, sz, sz, sz * 0.22);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${Math.round(sz * 0.5)}px -apple-system, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(m.label, 0, 2);
+          ctx.restore();
+        }
       }
 
-      // Popups (with big hype callouts!)
+      // Layer 4: Popups (+points & hype callouts)
       for (let i = state.popups.length - 1; i >= 0; i--) {
         const pop = state.popups[i];
-        pop.y -= dt * (pop.big ? 68 : 52);
-        pop.life -= dt * (pop.big ? 1.45 : 2.0);
+        pop.y -= rawDt * (pop.big ? 68 : 52);
+        pop.life -= rawDt * (pop.big ? 1.45 : 2.0);
         if (pop.life <= 0) { state.popups.splice(i, 1); continue; }
         ctx.save();
         ctx.globalAlpha = Math.min(1, pop.life * 1.3);
         ctx.textAlign = 'center';
         ctx.fillStyle = pop.color;
-        ctx.shadowColor = pop.big ? pop.color : '#000';
-        ctx.shadowBlur = pop.big ? 22 : 8;
+        ctx.shadowColor = '#000';
+        ctx.shadowBlur = 10;
         ctx.font = pop.big
-          ? '900 34px -apple-system, "Noto Sans Thai", sans-serif'
-          : '900 26px -apple-system, "Noto Sans Thai", sans-serif';
+          ? '900 32px -apple-system, "Noto Sans Thai", sans-serif'
+          : '900 22px -apple-system, "Noto Sans Thai", sans-serif';
         ctx.fillText(pop.text, pop.x, pop.y);
         ctx.restore();
       }
@@ -1340,7 +1546,7 @@
       if (nowSec >= state.mode.duration) finishGame();
     }
 
-    ctx.restore(); // close screen shake transform
+    ctx.restore();
     requestAnimationFrame(loop);
   }
 
