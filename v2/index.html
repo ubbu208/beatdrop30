@@ -262,13 +262,30 @@
 
   .combo-pill {
     margin-top: 4px;
-    padding: 2px 10px;
+    padding: 3px 11px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 900;
     color: #06101e;
     background: var(--accent);
     text-align: center;
+    transition: transform 0.1s ease, background 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 0 12px var(--accent-soft);
+  }
+  .combo-pill.pop { transform: scale(1.26); }
+  .combo-pill.tier-hot {
+    background: linear-gradient(90deg, #ff9f1c, #ffd166);
+    box-shadow: 0 0 18px rgba(255, 159, 28, 0.7);
+  }
+  .combo-pill.tier-fever {
+    background: linear-gradient(90deg, #ff2ea6, #ffd166);
+    color: #fff;
+    box-shadow: 0 0 24px rgba(255, 46, 166, 0.85);
+  }
+  .combo-pill.tier-overdrive {
+    background: linear-gradient(90deg, #ffd166, #ff2ea6, #00f0ff);
+    color: #06101e;
+    box-shadow: 0 0 30px rgba(255, 209, 102, 0.95);
   }
 
   .quit-btn {
@@ -556,16 +573,49 @@
 
     if (quality === 'MISS') return;
     const penta = [0, 3, 5, 7, 10, 12];
-    const freq = 330 * Math.pow(2, (penta[combo % penta.length] + c.pitchShift + (quality === 'PERFECT' ? 12 : 0)) / 12);
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(freq, t);
-    o.frequency.exponentialRampToValueAtTime(freq * 1.12, t + 0.09);
-    g.gain.setValueAtTime(quality === 'PERFECT' ? 0.17 : 0.11, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(t); o.stop(t + 0.18);
+    const baseSemi = penta[combo % penta.length] + c.pitchShift + (quality === 'PERFECT' ? 12 : 0);
+    const freq = 330 * Math.pow(2, baseSemi / 12);
+
+    const playTone = (f, vol, dur, type = 'triangle') => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 1.08, t + dur * 0.55);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    };
+
+    // Main chime
+    playTone(freq, quality === 'PERFECT' ? 0.18 : 0.12, 0.17, 'triangle');
+
+    // HOT (x5+): Punchy sub-boom impact!
+    if (combo >= 5) {
+      const bo = audioCtx.createOscillator();
+      const bg = audioCtx.createGain();
+      bo.type = 'sine';
+      bo.frequency.setValueAtTime(combo >= 20 ? 185 : 155, t);
+      bo.frequency.exponentialRampToValueAtTime(38, t + (combo >= 20 ? 0.24 : 0.17));
+      bg.gain.setValueAtTime(combo >= 20 ? 0.42 : (combo >= 10 ? 0.30 : 0.20), t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + (combo >= 20 ? 0.26 : 0.19));
+      bo.connect(bg); bg.connect(audioCtx.destination);
+      bo.start(t); bo.stop(t + 0.28);
+    }
+
+    // FEVER (x10+): Add bright 5th harmony!
+    if (combo >= 10) {
+      playTone(freq * 1.498, 0.11, 0.21, 'sine');
+    }
+
+    // OVERDRIVE (x20+): Add soaring octave sparkle chord!
+    if (combo >= 20) {
+      playTone(freq * 2.0, 0.09, 0.26, 'sine');
+      if (combo % 5 === 0) {
+        playTone(freq * 2.5, 0.08, 0.32, 'triangle');
+      }
+    }
   }
 
   // ---------- DOM ----------
@@ -649,8 +699,10 @@
     notes: [],
     halves: [],
     particles: [],
+    rings: [],
     trails: [],
     popups: [],
+    shake: 0,
     lastResult: null,
     lastFrameTs: 0
   };
@@ -708,8 +760,10 @@
     state.notes = buildBeatmap(mode);
     state.halves = [];
     state.particles = [];
+    state.rings = [];
     state.trails = [];
     state.popups = [];
+    state.shake = 0;
 
     state.fallStartTs = performance.now();
     state.startTimeAudio = audioCtx ? audioCtx.currentTime : 0;
@@ -815,15 +869,20 @@
     };
   }
 
-  function spawnPopup(text, color, x, y) {
-    state.popups.push({ text, color, x, y, life: 1.0 });
+  function spawnPopup(text, color, x, y, big = false) {
+    state.popups.push({ text, color, x, y, life: 1.0, big });
   }
 
-  function spawnBurst(x, y, color, count) {
+  function spawnRing(x, y, color, maxRadius = 150, width = 8) {
+    state.rings.push({ x, y, color, r: 22, maxR: maxRadius, width, life: 1.0 });
+  }
+
+  function spawnBurst(x, y, color, count, power = 1) {
     for (let i = 0; i < count; i++) {
-      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-      const spd = 110 + Math.random() * 240;
-      state.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 3 + Math.random() * 4, color, life: 1.0 });
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const spd = (120 + Math.random() * 250) * power;
+      const paletteColor = (power > 1.35 && i % 3 === 0) ? '#ffd166' : (power > 1.5 && i % 4 === 1 ? '#ffffff' : color);
+      state.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: (3 + Math.random() * 4.5) * Math.min(1.5, power), color: paletteColor, life: 1.0 });
     }
   }
 
@@ -852,7 +911,7 @@
       state.trails.push({ x1: tStart.x, y1: tStart.y, x2: tEnd.x, y2: tEnd.y, color: colorObj.trail, life: 1.0 });
     } else {
       const m = DIR_META[dirName];
-      state.trails.push({ x1: hz.cx - m.dx * 100, y1: hz.cy - m.dy * 100, x2: hz.cx + m.dx * 100, y2: hz.cy + m.dy * 100, color: colorObj.trail, life: 1.0 });
+      state.trails.push({ x1: hz.cx - m.dx * 105, y1: hz.cy - m.dy * 105, x2: hz.cx + m.dx * 105, y2: hz.cy + m.dy * 105, color: colorObj.trail, life: 1.0 });
     }
 
     let bestNote = null, bestAbs = Infinity;
@@ -883,24 +942,78 @@
     if (state.combo > state.maxCombo) state.maxCombo = state.combo;
     state.score += Math.round(pts * (1 + Math.floor(state.combo / 10) * 0.25));
     state.hits[label === 'PERFECT!' ? 'PERFECT' : label]++;
-    state.hitFlash = Math.min(0.38, state.hitFlash + (label === 'PERFECT!' ? 0.3 : 0.18));
 
-    try { if (navigator.vibrate) navigator.vibrate(label === 'PERFECT!' ? 14 : 9); } catch (_) {}
-    playSlashSfx(label === 'PERFECT!' ? 'PERFECT' : label, state.combo);
-    spawnHalves(bestNote, pos.x, pos.y, hz.size * 0.88);
-    spawnBurst(pos.x, pos.y, DIR_META[bestNote.dir].color, label === 'PERFECT!' ? 26 : 16);
-    spawnPopup(label, color, pos.x, pos.y - 24);
-    updateHud();
+    // Escalating "บึ้มๆๆ โอ้โห!" Combo Juice!
+    const c = state.combo;
+    const hitColor = DIR_META[bestNote.dir].color;
+    if (c >= 20) {
+      // OVERDRIVE: Triple shockwave, big punch shake, gold/white fireworks!
+      state.hitFlash = Math.min(0.42, state.hitFlash + 0.32);
+      state.shake = Math.max(state.shake, 11);
+      spawnRing(pos.x, pos.y, '#ffd166', 230, 12);
+      spawnRing(pos.x, pos.y, hitColor, 175, 8);
+      spawnRing(pos.x, pos.y, '#ffffff', 120, 5);
+      spawnBurst(pos.x, pos.y, hitColor, 52, 1.55);
+    } else if (c >= 10) {
+      // FEVER: Double shockwave, punchy shake, dense sparks!
+      state.hitFlash = Math.min(0.36, state.hitFlash + 0.26);
+      state.shake = Math.max(state.shake, 7);
+      spawnRing(pos.x, pos.y, hitColor, 185, 10);
+      spawnRing(pos.x, pos.y, '#ffd166', 130, 6);
+      spawnBurst(pos.x, pos.y, hitColor, 38, 1.32);
+    } else if (c >= 5) {
+      // HOT: Single shockwave + micro shake!
+      state.hitFlash = Math.min(0.30, state.hitFlash + 0.22);
+      state.shake = Math.max(state.shake, 4);
+      spawnRing(pos.x, pos.y, hitColor, 145, 7);
+      spawnBurst(pos.x, pos.y, hitColor, 28, 1.15);
+    } else {
+      state.hitFlash = Math.min(0.24, state.hitFlash + 0.16);
+      spawnBurst(pos.x, pos.y, hitColor, label === 'PERFECT!' ? 20 : 13, 1.0);
+    }
+
+    try { if (navigator.vibrate) navigator.vibrate(c >= 20 ? 28 : c >= 10 ? 20 : 12); } catch (_) {}
+    playSlashSfx(label === 'PERFECT!' ? 'PERFECT' : label, c);
+    spawnHalves(bestNote, pos.x, pos.y, hz.size * (c >= 10 ? 0.98 : 0.88));
+    spawnPopup(label, color, pos.x, pos.y - 24, c >= 10 && label === 'PERFECT!');
+
+    // Big hype callouts every 5 combos!
+    if (c > 0 && c % 5 === 0) {
+      const hypeMap = [
+        [25, `👑 เทพจัด!! x${c}`, '#ffd166'],
+        [20, `🚀 โอ้โห!! x${c}`, '#ffd166'],
+        [15, `💥 บึ้ม!! x${c}`, '#ff2ea6'],
+        [10, `⚡ FEVER x${c}!`, '#ffd166'],
+        [5,  `🔥 HOT x${c}!`, '#ff9f1c']
+      ];
+      const match = hypeMap.find(([th]) => c >= th);
+      if (match) spawnPopup(match[1], match[2], hz.cx, hz.cy - hz.size * 1.45, true);
+    }
+
+    updateHud(true);
   }
 
-  function updateHud() {
+  let popTimer = null;
+  function updateHud(bounceCombo = false) {
     hudScore.textContent = state.score.toLocaleString();
     const sec = Math.ceil(Math.max(0, state.mode.duration - state.elapsed));
     hudTime.textContent = `0:${String(sec).padStart(2, '0')}`;
     progressFill.style.width = `${Math.min(100, (state.elapsed / state.mode.duration) * 100)}%`;
+
+    hudCombo.classList.remove('tier-hot', 'tier-fever', 'tier-overdrive');
     if (state.combo >= 3) {
       hudCombo.classList.remove('hidden');
-      hudCombo.textContent = `x${state.combo}`;
+      const icon = state.combo >= 20 ? '👑 ' : state.combo >= 10 ? '⚡ ' : state.combo >= 5 ? '🔥 ' : '';
+      hudCombo.textContent = `${icon}x${state.combo}`;
+      if (state.combo >= 20) hudCombo.classList.add('tier-overdrive');
+      else if (state.combo >= 10) hudCombo.classList.add('tier-fever');
+      else if (state.combo >= 5) hudCombo.classList.add('tier-hot');
+
+      if (bounceCombo) {
+        hudCombo.classList.add('pop');
+        clearTimeout(popTimer);
+        popTimer = setTimeout(() => hudCombo.classList.remove('pop'), 110);
+      }
     } else {
       hudCombo.classList.add('hidden');
     }
@@ -1019,6 +1132,13 @@
     state.lastFrameTs = ts;
     state.beatPulse = Math.max(0, state.beatPulse - dt * 3.4);
     state.hitFlash = Math.max(0, state.hitFlash - dt * 2.8);
+    state.shake = Math.max(0, state.shake - dt * 36);
+
+    const shakeX = state.shake > 0.2 ? (Math.random() * 2 - 1) * state.shake : 0;
+    const shakeY = state.shake > 0.2 ? (Math.random() * 2 - 1) * state.shake : 0;
+
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
 
     const colorObj = COLORS[selectedColor];
     const grad = ctx.createRadialGradient(W / 2, H * 0.22, 10, W / 2, H * 0.5, Math.max(W, H) * 0.8);
@@ -1026,12 +1146,29 @@
     grad.addColorStop(0.55, '#070a15');
     grad.addColorStop(1, '#03040a');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(-16, -16, W + 32, H + 32);
 
     // Subtle safe pulse
     if (state.beatPulse > 0.01 || state.hitFlash > 0.01) {
       ctx.fillStyle = hexToRgba(colorObj.primary, Math.min(0.14, state.beatPulse * 0.07 + state.hitFlash * 0.14));
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-16, -16, W + 32, H + 32);
+    }
+
+    // Escalating Combo Side Aura Rails (safe glow, zero strobe!)
+    if (state.phase === 'playing' && state.combo >= 5) {
+      const auraColor = state.combo >= 20 ? '#ffd166' : state.combo >= 10 ? '#ff2ea6' : '#ff9f1c';
+      const intensity = Math.min(0.45, 0.12 + (state.combo - 5) * 0.014 + state.beatPulse * 0.12);
+      const edgeW = state.combo >= 20 ? 52 : state.combo >= 10 ? 38 : 26;
+      const lg = ctx.createLinearGradient(0, 0, edgeW, 0);
+      lg.addColorStop(0, hexToRgba(auraColor, intensity));
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, edgeW, H);
+      const rg = ctx.createLinearGradient(W, 0, W - edgeW, 0);
+      rg.addColorStop(0, hexToRgba(auraColor, intensity));
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(W - edgeW, 0, edgeW, H);
     }
 
     // Minimal grid
@@ -1130,6 +1267,24 @@
         ctx.restore();
       }
 
+      // Shockwave rings (บึ้มๆๆ!)
+      for (let i = state.rings.length - 1; i >= 0; i--) {
+        const rg = state.rings[i];
+        rg.life -= dt * 2.5;
+        rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 11);
+        if (rg.life <= 0) { state.rings.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = rg.life * 0.9;
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = Math.max(1.5, rg.width * rg.life);
+        ctx.shadowColor = rg.color;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Particles
       for (let i = state.particles.length - 1; i >= 0; i--) {
         const p = state.particles[i];
@@ -1162,16 +1317,21 @@
         ctx.restore();
       }
 
-      // Popups
+      // Popups (with big hype callouts!)
       for (let i = state.popups.length - 1; i >= 0; i--) {
         const pop = state.popups[i];
-        pop.y -= dt * 52; pop.life -= dt * 2.0;
+        pop.y -= dt * (pop.big ? 68 : 52);
+        pop.life -= dt * (pop.big ? 1.45 : 2.0);
         if (pop.life <= 0) { state.popups.splice(i, 1); continue; }
         ctx.save();
-        ctx.globalAlpha = pop.life;
+        ctx.globalAlpha = Math.min(1, pop.life * 1.3);
         ctx.textAlign = 'center';
         ctx.fillStyle = pop.color;
-        ctx.font = '900 26px -apple-system, sans-serif';
+        ctx.shadowColor = pop.big ? pop.color : '#000';
+        ctx.shadowBlur = pop.big ? 22 : 8;
+        ctx.font = pop.big
+          ? '900 34px -apple-system, "Noto Sans Thai", sans-serif'
+          : '900 26px -apple-system, "Noto Sans Thai", sans-serif';
         ctx.fillText(pop.text, pop.x, pop.y);
         ctx.restore();
       }
@@ -1180,6 +1340,7 @@
       if (nowSec >= state.mode.duration) finishGame();
     }
 
+    ctx.restore(); // close screen shake transform
     requestAnimationFrame(loop);
   }
 
