@@ -1979,14 +1979,87 @@
       scheduleAudio(nowSec);
       spawnDynamicNotes(nowSec);
 
-      // Target Guide Line
+      // Target PERFECT Zone Frames (left & right lanes with corner brackets + live lock-on!)
       ctx.save();
-      ctx.strokeStyle = hexToRgba(mood.aura, 0.45);
-      ctx.lineWidth = 3;
+      const boxSz = hz.size * 0.98;
+      const half = boxSz / 2;
+      const bracketLen = Math.round(boxSz * 0.24);
+
+      // Horizontal guide spine behind frames
+      ctx.strokeStyle = hexToRgba(mood.aura, 0.22);
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(hz.cx - hz.size * 1.5, hz.cy);
-      ctx.lineTo(hz.cx + hz.size * 1.5, hz.cy);
+      ctx.moveTo(hz.cx - hz.size * 1.55, hz.cy);
+      ctx.lineTo(hz.cx + hz.size * 1.55, hz.cy);
       ctx.stroke();
+
+      let anyLocked = false;
+      for (const lane of [-1, 1]) {
+        const fx = hz.cx + lane * hz.size * 0.72;
+        const fy = hz.cy;
+
+        // Check if a note in this lane is approaching / inside PERFECT window
+        let lockStrength = 0;
+        let lockColor = mood.aura;
+        for (const n of state.notes) {
+          if (n.resolved || n.lane !== lane) continue;
+          const absDiff = Math.abs(n.hitTime - nowSec);
+          if (absDiff <= 0.24) {
+            const s = Math.max(lockStrength, 1 - absDiff / 0.24);
+            if (s >= lockStrength) {
+              lockStrength = s;
+              lockColor = absDiff <= 0.095 ? '#ffd166' : DIR_META[n.dir].color;
+            }
+          }
+        }
+        const isPerfectNow = lockStrength >= 0.60;
+        if (isPerfectNow) anyLocked = true;
+
+        ctx.save();
+        ctx.translate(fx, fy);
+        const fScale = 1 + state.beatPulse * 0.03 + lockStrength * 0.04;
+        ctx.scale(fScale, fScale);
+
+        // Soft inner pad
+        ctx.fillStyle = isPerfectNow
+          ? hexToRgba('#ffd166', 0.16)
+          : hexToRgba(lockColor, 0.04 + lockStrength * 0.08);
+        roundRect(ctx, -half, -half, boxSz, boxSz, boxSz * 0.22);
+        ctx.fill();
+
+        // Subtle dashed inner outline
+        ctx.setLineDash([8, 7]);
+        ctx.strokeStyle = hexToRgba(lockColor, 0.30 + lockStrength * 0.55);
+        ctx.lineWidth = isPerfectNow ? 3 : 2;
+        roundRect(ctx, -half, -half, boxSz, boxSz, boxSz * 0.22);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Crisp Sci-Fi Corner Brackets (always readable, bright gold on PERFECT lock!)
+        const pad = 3;
+        const b = half + pad;
+        ctx.strokeStyle = isPerfectNow ? '#ffd166' : hexToRgba(lockColor, 0.55 + lockStrength * 0.45);
+        ctx.lineWidth = isPerfectNow ? 4.5 : 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        // Top-left
+        ctx.moveTo(-b, -b + bracketLen); ctx.lineTo(-b, -b); ctx.lineTo(-b + bracketLen, -b);
+        // Top-right
+        ctx.moveTo(b - bracketLen, -b); ctx.lineTo(b, -b); ctx.lineTo(b, -b + bracketLen);
+        // Bottom-left
+        ctx.moveTo(-b, b - bracketLen); ctx.lineTo(-b, b); ctx.lineTo(-b + bracketLen, b);
+        // Bottom-right
+        ctx.moveTo(b - bracketLen, b); ctx.lineTo(b, b); ctx.lineTo(b, b - bracketLen);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Micro label right under the PERFECT frames
+      ctx.textAlign = 'center';
+      ctx.font = '800 11px -apple-system, sans-serif';
+      ctx.fillStyle = anyLocked ? '#ffd166' : 'rgba(220, 236, 255, 0.42)';
+      ctx.fillText(anyLocked ? '★ PERFECT ZONE ★' : 'PERFECT ZONE', hz.cx, hz.cy + half + 20);
       ctx.restore();
 
       // Layer 2: Sliced Halves, Shockwave Rings, Additive Spark Streaks & Plasma Ribbons
