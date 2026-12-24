@@ -360,7 +360,7 @@
   <div id="menuScreen" class="overlay">
     <div class="brand">
       <h1>BEATDROP 30</h1>
-      <span>v2 • โหมดหุ่นนักฟัน</span>
+      <span>v2 • Neon Slash</span>
     </div>
 
     <!-- Only 2 Colors -->
@@ -652,13 +652,7 @@
     trails: [],
     popups: [],
     lastResult: null,
-    lastFrameTs: 0,
-    // Cyber-Silhouette Character Pose
-    char: {
-      slashDir: null,
-      slashTimer: 0,   // counts down from 1 -> 0
-      swingArc: 0
-    }
+    lastFrameTs: 0
   };
 
   function getClockSec() {
@@ -716,8 +710,6 @@
     state.particles = [];
     state.trails = [];
     state.popups = [];
-    state.char.slashDir = null;
-    state.char.slashTimer = 0;
 
     state.fallStartTs = performance.now();
     state.startTimeAudio = audioCtx ? audioCtx.currentTime : 0;
@@ -772,130 +764,26 @@
     };
   }
 
-  function drawCyberCharacter(hz, colorObj, dt) {
-    // Smoothly decay slash timer
-    if (state.char.slashTimer > 0) {
-      state.char.slashTimer = Math.max(0, state.char.slashTimer - dt * 3.8);
-    }
-    const p = state.char.slashTimer; // 1 right at slash -> 0 idle
-    const dir = state.char.slashDir;
-    const bob = Math.sin(performance.now() * 0.008) * 3 + state.beatPulse * 5;
+  // ---------- Subtle Bottom Equalizer Beat Visualizer (0 KB, never blocks arrows) ----------
+  function drawEqualizerBars(colorObj) {
+    const barCount = 18;
+    const totalW = Math.min(W - 36, 420);
+    const startX = (W - totalW) / 2;
+    const gap = 5;
+    const barW = (totalW - gap * (barCount - 1)) / barCount;
+    const baseY = H - 36;
+    const t = performance.now() * 0.009;
 
-    const charX = hz.cx;
-    const charY = hz.cy - hz.size * 0.35 + bob;
-    const scale = Math.max(0.85, Math.min(1.28, W / 360));
-
-    // Pose offsets based on swipe direction
-    let lean = 0;
-    let bladeAngle = -Math.PI * 0.72; // idle raised guard
-    let armX = 28, armY = -12;
-    if (p > 0.01 && dir) {
-      if (dir === 'left')  { lean = -0.26 * p; bladeAngle = -Math.PI * 0.95 - 0.55 * p; armX = -46 * p; armY = -6; }
-      if (dir === 'right') { lean =  0.26 * p; bladeAngle = -0.05 + 0.55 * p; armX = 46 * p; armY = -6; }
-      if (dir === 'up')    { lean =  0.04 * p; bladeAngle = -Math.PI * 0.5 - 0.2 * p; armX = 16; armY = -54 * p; }
-      if (dir === 'down')  { lean =  0.10 * p; bladeAngle =  Math.PI * 0.48; armX = 16; armY = 38 * p; }
-    }
-
-    // Keep character subtle behind notes so arrows ALWAYS win attention!
     ctx.save();
-    ctx.translate(charX, charY);
-    ctx.scale(scale, scale);
-    ctx.rotate(lean);
-
-    const alphaBase = 0.28 + p * 0.22;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Ground glow pad
-    ctx.save();
-    ctx.fillStyle = hexToRgba(colorObj.primary, 0.09 + p * 0.08);
-    ctx.beginPath();
-    ctx.ellipse(0, 74, 48, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Silhouette body (dark core + thin neon rim)
-    ctx.strokeStyle = hexToRgba(colorObj.primary, alphaBase + 0.16);
-    ctx.fillStyle = `rgba(10, 15, 32, ${0.42 + p * 0.15})`;
-    ctx.lineWidth = 4;
-
-    // Legs
-    ctx.beginPath();
-    ctx.moveTo(-10, 22); ctx.lineTo(-22, 70);
-    ctx.moveTo(10, 22);  ctx.lineTo(22, 70);
-    ctx.stroke();
-
-    // Torso (stylized cyber-coat V-shape)
-    ctx.beginPath();
-    ctx.moveTo(-22, -26);
-    ctx.lineTo(22, -26);
-    ctx.lineTo(14, 24);
-    ctx.lineTo(-14, 24);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Head + visor glow
-    ctx.beginPath();
-    ctx.arc(0, -46, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = hexToRgba(colorObj.primary, 0.65 + p * 0.35);
-    ctx.fillRect(-10, -49, 20, 5);
-
-    // Off-hand
-    ctx.beginPath();
-    ctx.moveTo(-20, -20);
-    ctx.lineTo(-34, 4);
-    ctx.stroke();
-
-    // Sword arm + Neon Blade
-    const handX = armX;
-    const handY = armY;
-    ctx.beginPath();
-    ctx.moveTo(20, -20);
-    ctx.lineTo(handX, handY);
-    ctx.stroke();
-
-    // Blade beam
-    const bladeLen = 96;
-    const bx = handX + Math.cos(bladeAngle) * bladeLen;
-    const by = handY + Math.sin(bladeAngle) * bladeLen;
-    ctx.save();
-    ctx.shadowColor = colorObj.primary;
-    ctx.shadowBlur = 14 + p * 18;
-    ctx.strokeStyle = hexToRgba(colorObj.primary, 0.52 + p * 0.48);
-    ctx.lineWidth = 7 + p * 4;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(255,255,255,${0.4 + p * 0.5})`;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
-    ctx.restore();
-
-    // Dynamic curved slash arc on swipe
-    if (p > 0.08 && dir) {
-      ctx.save();
-      ctx.globalAlpha = p * 0.72;
-      ctx.strokeStyle = colorObj.trail;
-      ctx.shadowColor = colorObj.primary;
-      ctx.shadowBlur = 20;
-      ctx.lineWidth = 10 * p;
-      ctx.beginPath();
-      if (dir === 'left')  ctx.arc(0, 0, 108, Math.PI * 0.65, Math.PI * 1.45);
-      if (dir === 'right') ctx.arc(0, 0, 108, -Math.PI * 0.45, Math.PI * 0.35);
-      if (dir === 'up')    ctx.arc(0, 0, 108, Math.PI * 1.15, Math.PI * 1.85);
-      if (dir === 'down')  ctx.arc(0, 0, 108, Math.PI * 0.15, Math.PI * 0.85);
-      ctx.stroke();
-      ctx.restore();
+    for (let i = 0; i < barCount; i++) {
+      const centerWeight = 1 - Math.abs(i - (barCount - 1) / 2) / (barCount / 2);
+      const wave = 0.35 + 0.65 * Math.abs(Math.sin(t + i * 0.55));
+      const height = 8 + (state.beatPulse * 38 + state.hitFlash * 28) * wave * (0.4 + centerWeight * 0.6);
+      const x = startX + i * (barW + gap);
+      ctx.fillStyle = hexToRgba(colorObj.primary, 0.22 + centerWeight * 0.28 + state.beatPulse * 0.18);
+      roundRect(ctx, x, baseY - height, barW, height, 4);
+      ctx.fill();
     }
-
     ctx.restore();
   }
 
@@ -960,10 +848,6 @@
     const hz = getHitZone();
     const nowSec = getClockSec();
 
-    // Always animate the cyber character immediately for juicy responsiveness!
-    state.char.slashDir = dirName;
-    state.char.slashTimer = 1.0;
-
     if (tStart && tEnd) {
       state.trails.push({ x1: tStart.x, y1: tStart.y, x2: tEnd.x, y2: tEnd.y, color: colorObj.trail, life: 1.0 });
     } else {
@@ -1004,7 +888,7 @@
     try { if (navigator.vibrate) navigator.vibrate(label === 'PERFECT!' ? 14 : 9); } catch (_) {}
     playSlashSfx(label === 'PERFECT!' ? 'PERFECT' : label, state.combo);
     spawnHalves(bestNote, pos.x, pos.y, hz.size * 0.88);
-    spawnBurst(pos.x, pos.y, DIR_META[bestNote.dir].color, label === 'PERFECT!' ? 18 : 11);
+    spawnBurst(pos.x, pos.y, DIR_META[bestNote.dir].color, label === 'PERFECT!' ? 26 : 16);
     spawnPopup(label, color, pos.x, pos.y - 24);
     updateHud();
   }
@@ -1170,9 +1054,8 @@
 
     const hz = getHitZone();
 
-    // Always show cyber-silhouette subtly behind menu OR actively during play!
     if (state.phase === 'playing') {
-      drawCyberCharacter(hz, colorObj, dt);
+      drawEqualizerBars(colorObj);
 
       const nowSec = getClockSec();
       state.elapsed = nowSec;
@@ -1259,18 +1142,22 @@
         ctx.restore();
       }
 
-      // Slash trails
+      // Slash trails (outer neon glow + crisp white core)
       for (let i = state.trails.length - 1; i >= 0; i--) {
         const tr = state.trails[i];
-        tr.life -= dt * 4.5;
+        tr.life -= dt * 4.2;
         if (tr.life <= 0) { state.trails.splice(i, 1); continue; }
         ctx.save();
         ctx.globalAlpha = tr.life;
-        ctx.strokeStyle = tr.color;
-        ctx.lineWidth = 14 * tr.life;
         ctx.lineCap = 'round';
+        ctx.strokeStyle = tr.color;
+        ctx.lineWidth = 18 * tr.life;
         ctx.shadowColor = colorObj.primary;
-        ctx.shadowBlur = 20;
+        ctx.shadowBlur = 26;
+        ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5 * tr.life;
         ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
         ctx.restore();
       }
