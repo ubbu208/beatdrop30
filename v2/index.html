@@ -501,10 +501,10 @@
 
     <div class="lb-card">
       <div class="lb-head">
-        <span id="lbTitle">🏆 อันดับ Top 3 (ในเครื่องนี้)</span>
-        <span id="myRankLabel" style="color:var(--accent);">อันดับ #1</span>
+        <span id="lbTitle">สถิติในเครื่องนี้</span>
+        <span id="myRankLabel" style="color:var(--accent);"></span>
       </div>
-      <div id="lbRows" style="display:flex; flex-direction:column; gap:5px;"></div>
+      <div id="lbRows" style="display:flex; flex-direction:column; gap:6px;"></div>
       <div id="bossGapBox" class="boss-bar"></div>
     </div>
 
@@ -1765,28 +1765,29 @@
     const lb = recordScore(state.mode.id, state.score, rank, state.maxCombo, Math.floor(survived));
     playRankReveal(rank);
 
-    // Populate Honest All-Rounds Local Ranking UI
-    myRankLabel.textContent = `อันดับ #${lb.placement} จาก ${lb.totalRounds} รอบ (ในเครื่อง)`;
+    // Clean 2-box summary: This round score + Single highest score (in this device)
+    const bestRow = lb.top3[0] || { score: state.score, survivedSec: Math.floor(survived), rank };
+    const isNewRecord = lb.placement === 1;
+    myRankLabel.textContent = isNewRecord ? '🏆 สถิติใหม่!' : `ระดับ: ${state.mode.name}`;
+
     lbRows.innerHTML = '';
-    const medals = ['🥇 ที่ 1', '🥈 ที่ 2', '🥉 ที่ 3'];
-    for (let i = 0; i < 3; i++) {
-      const rowData = lb.top3[i];
-      const div = document.createElement('div');
-      const isMe = rowData && rowData.score === state.score && lb.placement === i + 1;
-      div.className = 'lb-row' + (isMe ? ' me' : '');
-      div.innerHTML = rowData
-        ? `<span>${medals[i]} • ${formatMMSS(rowData.survivedSec || 0)} (${rowData.rank})</span><span>${rowData.score.toLocaleString()}</span>`
-        : `<span style="color:var(--muted);">${medals[i]}</span><span style="color:var(--muted);">ยังไม่มีสถิติ</span>`;
-      lbRows.appendChild(div);
-    }
+    const meRow = document.createElement('div');
+    meRow.className = 'lb-row me';
+    meRow.innerHTML = `<span>🎯 รอบนี้ • ${survivedStr} (${rank})</span><span>${state.score.toLocaleString()}</span>`;
+    lbRows.appendChild(meRow);
+
+    const bestEl = document.createElement('div');
+    bestEl.className = 'lb-row';
+    bestEl.innerHTML = `<span>👑 สูงสุด • ${formatMMSS(bestRow.survivedSec || 0)} (${bestRow.rank})</span><span>${bestRow.score.toLocaleString()}</span>`;
+    lbRows.appendChild(bestEl);
 
     const diffFirst = lb.best - state.score;
-    if (state.suddenDeath) {
-      bossGapBox.textContent = `👑 ถึง GOD MODE (2:00+) แล้ว! รอด ${survivedStr} • เร็วสุด x${maxSpd.toFixed(2)}`;
-    } else if (diffFirst > 0) {
-      bossGapBox.textContent = `ขาดอีก ${diffFirst.toLocaleString()} แซงที่ 1 • รอด ${survivedStr} (เป้า GOD MODE: 2:00)`;
+    if (isNewRecord) {
+      bossGapBox.textContent = state.suddenDeath
+        ? `👑 สถิติใหม่ + ถึง GOD MODE! รอด ${survivedStr} • เร็วสุด x${maxSpd.toFixed(2)}`
+        : `🏆 สถิติสูงสุดใหม่ในเครื่องนี้! รอด ${survivedStr} • เร็วสุด x${maxSpd.toFixed(2)}`;
     } else {
-      bossGapBox.textContent = `🏆 สถิติใหม่ที่ 1 ในเครื่องนี้! รอด ${survivedStr} • เร็วสุด x${maxSpd.toFixed(2)}`;
+      bossGapBox.textContent = `ขาดอีก ${diffFirst.toLocaleString()} คะแนนจะทำลายสถิติสูงสุด!`;
     }
 
     // 9:16 Result Card Canvas
