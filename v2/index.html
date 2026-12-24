@@ -410,28 +410,32 @@
 
   <button id="soundBtn" class="top-right-btn" type="button">🔊 เสียง: เปิด</button>
 
-  <!-- Active HUD -->
+  <!-- Active HUD (Endless Mode) -->
   <div id="hud" class="hud hidden">
     <div class="hud-pill">
       <div id="hudScore" class="hud-score">0</div>
       <div id="hudMult" class="hud-mult">ตัวคูณ x1</div>
     </div>
     <div style="text-align:center;">
-      <div id="hudTime" class="hud-time">0:30</div>
+      <div id="hudTime" class="hud-time">0:00</div>
+      <div id="hudSpeed" style="font-size:11px; font-weight:800; color:#ffd166; margin-top:1px;">SPEED x1.00</div>
       <div id="hudCombo" class="combo-pill hidden">x0</div>
     </div>
-    <button id="quitBtn" class="quit-btn" type="button">✕ ออก</button>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
+      <div id="hudHearts" style="font-size:15px; letter-spacing:1px; text-shadow:0 0 8px rgba(255,77,109,0.5);">❤️❤️❤️❤️❤️</div>
+      <button id="quitBtn" class="quit-btn" type="button">✕ ออก</button>
+    </div>
   </div>
   <div id="progressWrap" class="progress-wrap hidden">
     <div id="progressFill" class="progress-fill"></div>
   </div>
-  <div id="hintBar" class="hint-bar hidden">ปัดนิ้วตามลูกศร (◄ ► ▲ ▼) • คอมโบสูงตัวคูณพุ่ง x1 → x2 → x4 → x8</div>
+  <div id="hintBar" class="hint-bar hidden">Endless Mode • เลย 30 วิความเร็วพุ่ง! • 2:00 = GOD MODE พลาดเดียวจบ</div>
 
   <!-- ULTRA CLEAN MENU -->
   <div id="menuScreen" class="overlay">
     <div class="brand">
       <h1>BEATDROP 30</h1>
-      <span>v2 • Neon Slash Overdrive</span>
+      <span>v2 • Endless Overdrive</span>
     </div>
 
     <!-- Only 2 Colors -->
@@ -446,19 +450,19 @@
       </button>
     </div>
 
-    <!-- 3 Clear Difficulty Modes -->
+    <!-- 3 Clear Difficulty Modes (Endless) -->
     <div class="diff-stack">
       <button class="diff-btn" data-mode="easy" type="button">
         <span class="diff-name">ง่าย</span>
-        <span class="diff-meta">ช้า • ซ้าย/ขวา • 20 วิ</span>
+        <span class="diff-meta">เริ่มช้า • ซ้าย/ขวา • 5 หัวใจ</span>
       </button>
       <button class="diff-btn active" data-mode="medium" type="button">
         <span class="diff-name">กลาง</span>
-        <span class="diff-meta">พอดี • 4 ทิศ • 30 วิ</span>
+        <span class="diff-meta">เริ่มพอดี • 4 ทิศ • 5 หัวใจ</span>
       </button>
       <button class="diff-btn" data-mode="hard" type="button">
         <span class="diff-name">ยากมาก</span>
-        <span class="diff-meta">เร็ว/รัว • 4 ทิศ • 30 วิ</span>
+        <span class="diff-meta">เริ่มเร็ว/รัว • 4 ทิศ • 5 หัวใจ</span>
       </button>
     </div>
 
@@ -561,16 +565,21 @@
     }
   }
 
-  function recordScore(modeId, score, rank, maxCombo) {
+  function recordScore(modeId, score, rank, maxCombo, survivedSec = 0) {
     const db = loadScores();
     const list = Array.isArray(db[modeId]) ? db[modeId] : [];
-    const entry = { score, rank, maxCombo, ts: Date.now() };
+    const entry = { score, rank, maxCombo, survivedSec, ts: Date.now() };
     list.push(entry);
     list.sort((a, b) => b.score - a.score || b.ts - a.ts);
     const placement = list.indexOf(entry) + 1;
-    db[modeId] = list.slice(0, 5);
+    db[modeId] = list.slice(0, 500);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (_) {}
-    return { placement, top3: db[modeId].slice(0, 3), best: db[modeId][0]?.score || score };
+    return {
+      placement,
+      totalRounds: db[modeId].length,
+      top3: db[modeId].slice(0, 3),
+      best: db[modeId][0]?.score || score
+    };
   }
 
   // ---------- State ----------
@@ -982,6 +991,8 @@
   const hudScore = document.getElementById('hudScore');
   const hudMult = document.getElementById('hudMult');
   const hudTime = document.getElementById('hudTime');
+  const hudSpeed = document.getElementById('hudSpeed');
+  const hudHearts = document.getElementById('hudHearts');
   const hudCombo = document.getElementById('hudCombo');
   const progressWrap = document.getElementById('progressWrap');
   const progressFill = document.getElementById('progressFill');
@@ -1045,6 +1056,24 @@
     speed: 0.45 + Math.random() * 0.75
   }));
 
+  // ---------- Endless Mode Speed Formula ----------
+  // 0-30s: 1.0x | >30s: +0.15x every 15s, capped at 2.0x | 120s+: Sudden Death (1 heart!)
+  const MAX_HEARTS = 5;
+  const SPEED_START_SEC = 30;
+  const SUDDEN_DEATH_SEC = 120;
+
+  function getSpeedFactor(elapsedSec) {
+    if (elapsedSec < SPEED_START_SEC) return 1.0;
+    const steps = Math.floor((elapsedSec - SPEED_START_SEC) / 15) + 1;
+    return Math.min(2.0, 1.0 + steps * 0.15);
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    return `${m}:${String(s % 60).padStart(2, '0')}`;
+  }
+
   // ---------- Game State ----------
   const state = {
     phase: 'menu',
@@ -1052,9 +1081,18 @@
     startTimeAudio: 0,
     fallStartTs: 0,
     elapsed: 0,
+    hearts: MAX_HEARTS,
+    suddenDeath: false,
+    speedFactor: 1.0,
+    maxSpeedReached: 1.0,
     nextStepIndex: 0,
+    nextStepSec: 0,
+    nextNoteSec: 1.5,
+    nextNoteId: 0,
+    lastSpawnDir: null,
     beatPulse: 0,
     hitFlash: 0,
+    missFlash: 0,
     hitStop: 0,       // VFX #4: Micro hit-stop (20-35ms)
     camZoom: 1,       // VFX #4: Zoom punch
     shake: 0,
@@ -1081,28 +1119,40 @@
     return (performance.now() - state.fallStartTs) / 1000;
   }
 
-  function buildBeatmap(mode) {
-    const beatDur = 60 / mode.bpm;
-    const notes = [];
-    const startOffset = 1.6;
-    const totalBeats = Math.floor((mode.duration - 0.5) / beatDur);
-    let lastDir = null;
+  function getCurrentTravelTime() {
+    return Math.max(0.68, state.mode.travelTime / (0.65 + 0.35 * state.speedFactor));
+  }
 
-    for (let b = 0; b < totalBeats; b++) {
-      const hitTime = startOffset + b * beatDur;
-      const mustSpawn = (mode.id === 'hard') ? true : (b % 2 === 0);
-      if (!mustSpawn && Math.random() > mode.density) continue;
+  function spawnDynamicNotes(nowSec) {
+    const travel = getCurrentTravelTime();
+    const lookahead = travel + 0.4;
+    while (state.nextNoteSec <= nowSec + lookahead) {
+      const mode = state.mode;
+      const curBpm = mode.bpm * state.speedFactor;
+      const beatDur = 60 / curBpm;
 
       let dir = mode.dirs[Math.floor(Math.random() * mode.dirs.length)];
-      if (dir === lastDir && Math.random() < 0.65 && mode.dirs.length > 1) {
-        const others = mode.dirs.filter(d => d !== lastDir);
+      if (dir === state.lastSpawnDir && Math.random() < 0.65 && mode.dirs.length > 1) {
+        const others = mode.dirs.filter(d => d !== state.lastSpawnDir);
         dir = others[Math.floor(Math.random() * others.length)];
       }
-      lastDir = dir;
+      state.lastSpawnDir = dir;
 
-      notes.push({ id: b, dir, hitTime, lane: (b % 2 === 0) ? -1 : 1, resolved: false });
+      state.notes.push({
+        id: state.nextNoteId,
+        dir,
+        hitTime: state.nextNoteSec,
+        lane: (state.nextNoteId % 2 === 0) ? -1 : 1,
+        travelTime: travel,
+        resolved: false
+      });
+      state.nextNoteId++;
+
+      // Occasionally add faster half-beat rush in Hard / Sudden Death
+      const fastBonus = state.suddenDeath ? 0.25 : (state.speedFactor >= 1.45 ? 0.14 : 0);
+      const useHalf = (mode.id === 'hard' || state.suddenDeath) && Math.random() < fastBonus;
+      state.nextNoteSec += useHalf ? beatDur * 0.5 : beatDur;
     }
-    return notes;
   }
 
   function startGame() {
@@ -1111,9 +1161,18 @@
     state.phase = 'playing';
     state.mode = mode;
     state.elapsed = 0;
+    state.hearts = MAX_HEARTS;
+    state.suddenDeath = false;
+    state.speedFactor = 1.0;
+    state.maxSpeedReached = 1.0;
     state.nextStepIndex = 0;
+    state.nextStepSec = 0;
+    state.nextNoteSec = 1.5;
+    state.nextNoteId = 0;
+    state.lastSpawnDir = null;
     state.beatPulse = 0;
     state.hitFlash = 0;
+    state.missFlash = 0;
     state.hitStop = 0;
     state.camZoom = 1;
     state.shake = 0;
@@ -1122,7 +1181,7 @@
     state.mult = 1;
     state.maxCombo = 0;
     state.hits = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
-    state.notes = buildBeatmap(mode);
+    state.notes = [];
     state.halves = [];
     state.sparks = [];
     state.rings = [];
@@ -1132,6 +1191,7 @@
     state.fallStartTs = performance.now();
     state.startTimeAudio = audioCtx ? audioCtx.currentTime : 0;
     syncDelayToBpm(mode.bpm);
+    spawnDynamicNotes(0);
 
     menuScreen.classList.add('hidden');
     resultScreen.classList.add('hidden');
@@ -1152,43 +1212,39 @@
     soundBtn.classList.remove('hidden');
   }
 
-  // ---------- Adaptive Dynamic Music Scheduler (x1 -> x2 -> x4 -> x8) ----------
+  // ---------- Adaptive Dynamic Endless Music Scheduler (x1 -> x8 + dynamic speed) ----------
   const ARP_SEQ = [0, 3, 7, 10, 12, 10, 7, 3];
   function scheduleAudio(nowSec) {
     if (!audioCtx || audioCtx.state !== 'running') return;
-    const stepDur = (60 / state.mode.bpm) / 2; // 8th note grid
-    const lookahead = 0.12;
+    const lookahead = 0.14;
     const m = state.mult;
-    while (state.nextStepIndex * stepDur <= nowSec + lookahead) {
-      const stepSec = state.nextStepIndex * stepDur;
-      if (stepSec > state.mode.duration + 0.1) break;
-      const t = state.startTimeAudio + stepSec;
+    while (state.nextStepSec <= nowSec + lookahead) {
+      const curBpm = state.mode.bpm * state.speedFactor;
+      const stepDur = (60 / curBpm) / 2; // 8th note grid synced to speedFactor
+      const t = state.startTimeAudio + state.nextStepSec;
       const s = state.nextStepIndex % 8;
 
       if (s === 0 || s === 4) { playKick(t, m); state.beatPulse = Math.max(state.beatPulse, 1.0); }
       if (s === 2 || s === 6) { playSnare(t, m); state.beatPulse = Math.max(state.beatPulse, 0.72); }
 
-      // x2+: driving 8th hi-hat groove
       if (m >= 2 || s % 2 === 1) {
         playHat(t, s % 2 === 1, m >= 4 ? 0.10 : 0.085);
       }
-      // x4+: subtle 16th shaker hat between steps
-      if (m >= 4) {
+      if (m >= 4 || state.suddenDeath) {
         playHat(t + stepDur * 0.5, false, 0.048);
       }
 
-      // Bassline (filter opens dynamically with multiplier)
       if (s === 0 || s === 3 || s === 4 || s === 7) {
         const bi = Math.floor(state.nextStepIndex / 2) % state.mode.bassSeq.length;
         playBass(t, state.mode.bassSeq[bi], stepDur * 1.15, m);
       }
 
-      // x4+: detuned Synth Arp / Chord Stab (wider & brighter at x8!)
-      if (m >= 4 && (m >= 8 || s % 2 === 0)) {
+      if ((m >= 4 || state.suddenDeath) && (m >= 8 || state.suddenDeath || s % 2 === 0)) {
         const ai = state.nextStepIndex % ARP_SEQ.length;
-        playSynthArp(t, ARP_SEQ[ai], stepDur * (m >= 8 ? 0.85 : 1.05), m);
+        playSynthArp(t, ARP_SEQ[ai], stepDur * (m >= 8 ? 0.85 : 1.05), state.suddenDeath ? 8 : m);
       }
 
+      state.nextStepSec += stepDur;
       state.nextStepIndex++;
     }
   }
@@ -1258,7 +1314,8 @@
   }
 
   function getNotePos(note, nowSec, hz) {
-    const prog = 1 - (note.hitTime - nowSec) / state.mode.travelTime;
+    const tTime = note.travelTime || state.mode.travelTime;
+    const prog = 1 - (note.hitTime - nowSec) / tTime;
     const cl = Math.max(-0.2, Math.min(1.4, prog));
     const eased = cl < 0 ? 0 : Math.pow(cl, 1.38);
     const laneOffset = note.lane * (hz.size * 0.72) * (0.28 + 0.72 * eased);
@@ -1319,6 +1376,21 @@
   }
 
   // ---------- Slash Resolution ----------
+  function loseHeart(reason, x, y) {
+    state.hits.MISS++;
+    state.combo = 0;
+    state.mult = 1;
+    state.hearts = Math.max(0, state.hearts - 1);
+    state.missFlash = 0.34;
+    state.shake = Math.max(state.shake, 6);
+    playSlashSfx('MISS', 0, 1);
+    spawnPopup(reason, '#ff4d6d', x, y);
+    updateHud(false, false);
+    if (state.hearts <= 0) {
+      finishGame();
+    }
+  }
+
   function performSlash(dirName, tStart = null, tEnd = null) {
     if (state.phase !== 'playing') return;
     ensureAudio();
@@ -1345,12 +1417,7 @@
     const pos = getNotePos(bestNote, nowSec, hz);
     if (bestNote.dir !== dirName) {
       bestNote.resolved = true;
-      state.hits.MISS++;
-      state.combo = 0;
-      state.mult = 1;
-      playSlashSfx('MISS', 0, 1);
-      spawnPopup('ผิดทิศ!', '#ff4d6d', pos.x, pos.y - 22);
-      updateHud(false, false);
+      loseHeart('ผิดทิศ! -1❤️', pos.x, pos.y - 22);
       return;
     }
 
@@ -1437,9 +1504,18 @@
       multTimer = setTimeout(() => hudMult.classList.remove('pop'), 160);
     }
 
-    const sec = Math.ceil(Math.max(0, state.mode.duration - state.elapsed));
-    hudTime.textContent = `0:${String(sec).padStart(2, '0')}`;
-    progressFill.style.width = `${Math.min(100, (state.elapsed / state.mode.duration) * 100)}%`;
+    hudTime.textContent = formatMMSS(state.elapsed);
+    hudSpeed.textContent = state.suddenDeath
+      ? `👑 GOD MODE • x${state.speedFactor.toFixed(2)}`
+      : `SPEED x${state.speedFactor.toFixed(2)}`;
+    hudSpeed.style.color = state.suddenDeath ? '#ff4d6d' : (state.speedFactor >= 1.45 ? '#ffd166' : '#b7d4ff');
+
+    hudHearts.textContent = state.suddenDeath
+      ? (state.hearts > 0 ? '💔 พลาดเดียวจบ!' : '')
+      : '❤️'.repeat(state.hearts) + '🖤'.repeat(Math.max(0, MAX_HEARTS - state.hearts));
+
+    progressFill.style.width = `${Math.min(100, (state.elapsed / SUDDEN_DEATH_SEC) * 100)}%`;
+    progressFill.style.background = state.suddenDeath ? '#ff4d6d' : (state.speedFactor > 1.0 ? 'linear-gradient(90deg, #ffd166, #ff2ea6)' : COLORS[selectedColor].primary);
 
     hudCombo.classList.remove('tier-2x', 'tier-4x', 'tier-8x');
     if (state.combo >= 3) {
@@ -1504,24 +1580,29 @@
     const scorePct = Math.round((state.score / maxScore) * 100);
     const bossTarget = Math.round(maxScore * 0.80);
 
-    // Recalibrated ranks for x8 multiplier: requires BOTH accuracy & combo mastery!
-    let rank = 'C';
-    if (acc >= 95 && state.hits.MISS === 0 && scorePct >= 75) rank = 'S+';
-    else if (acc >= 86 && scorePct >= 50) rank = 'S';
-    else if (acc >= 72 && scorePct >= 28) rank = 'A';
-    else if (acc >= 52) rank = 'B';
+    const survived = state.elapsed;
+    const maxSpd = state.maxSpeedReached;
+    const survivedStr = formatMMSS(survived);
 
-    const title = rank === 'S+' ? 'เทพแห่งใบมีดนีออน'
+    // Endless Mode Rank based on survival time, speed reached, and accuracy
+    let rank = 'C';
+    if ((state.suddenDeath || survived >= 90) && acc >= 82) rank = 'S+';
+    else if (survived >= 60 && acc >= 70) rank = 'S';
+    else if (survived >= 40) rank = 'A';
+    else if (survived >= 20) rank = 'B';
+
+    const title = state.suddenDeath ? 'ตำนานแห่ง GOD MODE'
+      : rank === 'S+' ? 'เทพแห่งใบมีดนีออน'
       : rank === 'S' ? 'สายฟ้าฟาดหน้าจอ'
       : rank === 'A' ? 'นักดาบประจำออฟฟิศ'
-      : acc < 45 ? 'ดาบแสงหรือไม้ปัดแมลง?'
+      : survived < 15 ? 'ดาบแสงหรือไม้ปัดแมลง?'
       : 'นักฟันฝึกหัดป้ายแดง';
 
-    const lb = recordScore(state.mode.id, state.score, rank, state.maxCombo);
+    const lb = recordScore(state.mode.id, state.score, rank, state.maxCombo, Math.floor(survived));
     playRankReveal(rank);
 
-    // Populate Honest Local Top 3 UI
-    myRankLabel.textContent = `รอบนี้: อันดับ #${lb.placement} (ในเครื่องนี้)`;
+    // Populate Honest All-Rounds Local Ranking UI
+    myRankLabel.textContent = `อันดับ #${lb.placement} จาก ${lb.totalRounds} รอบ (ในเครื่อง)`;
     lbRows.innerHTML = '';
     const medals = ['🥇 ที่ 1', '🥈 ที่ 2', '🥉 ที่ 3'];
     for (let i = 0; i < 3; i++) {
@@ -1530,19 +1611,18 @@
       const isMe = rowData && rowData.score === state.score && lb.placement === i + 1;
       div.className = 'lb-row' + (isMe ? ' me' : '');
       div.innerHTML = rowData
-        ? `<span>${medals[i]} • แรงก์ ${rowData.rank}</span><span>${rowData.score.toLocaleString()} คะแนน</span>`
+        ? `<span>${medals[i]} • ${formatMMSS(rowData.survivedSec || 0)} (${rowData.rank})</span><span>${rowData.score.toLocaleString()}</span>`
         : `<span style="color:var(--muted);">${medals[i]}</span><span style="color:var(--muted);">ยังไม่มีสถิติ</span>`;
       lbRows.appendChild(div);
     }
 
-    if (state.score >= bossTarget) {
-      bossGapBox.textContent = `👑 ทะลุเป้าระดับบอส (${bossTarget.toLocaleString()}) แล้ว!`;
+    const diffFirst = lb.best - state.score;
+    if (state.suddenDeath) {
+      bossGapBox.textContent = `👑 ถึง GOD MODE (2:00+) แล้ว! รอด ${survivedStr} • เร็วสุด x${maxSpd.toFixed(2)}`;
+    } else if (diffFirst > 0) {
+      bossGapBox.textContent = `ขาดอีก ${diffFirst.toLocaleString()} แซงที่ 1 • รอด ${survivedStr} (เป้า GOD MODE: 2:00)`;
     } else {
-      const diffBoss = bossTarget - state.score;
-      const diffFirst = lb.best - state.score;
-      bossGapBox.textContent = diffFirst > 0
-        ? `ขาดอีก ${diffFirst.toLocaleString()} แซงที่ 1 • เป้าระดับบอส: ${bossTarget.toLocaleString()} (ขาด ${diffBoss.toLocaleString()})`
-        : `เป้าระดับบอส (S+): ${bossTarget.toLocaleString()} — ขาดอีก ${diffBoss.toLocaleString()} คะแนน!`;
+      bossGapBox.textContent = `🏆 สถิติใหม่ที่ 1 ในเครื่องนี้! รอด ${survivedStr} • เร็วสุด x${maxSpd.toFixed(2)}`;
     }
 
     // 9:16 Result Card Canvas
@@ -1569,11 +1649,11 @@
     g.textAlign = 'center';
     g.fillStyle = rank === 'S+' ? '#ffd166' : c.primary;
     g.font = '800 42px -apple-system, sans-serif';
-    g.fillText('BEATDROP 30 v2', CW / 2, 345);
+    g.fillText('BEATDROP 30 • ENDLESS', CW / 2, 345);
 
     g.fillStyle = '#9bb0d3';
-    g.font = '700 34px -apple-system, sans-serif';
-    g.fillText(`ระดับ: ${state.mode.name}  •  อันดับ #${lb.placement} (ในเครื่อง)`, CW / 2, 415);
+    g.font = '700 32px -apple-system, sans-serif';
+    g.fillText(`ระดับ: ${state.mode.name}  •  อันดับ #${lb.placement}/${lb.totalRounds} (ในเครื่อง)`, CW / 2, 415);
 
     g.fillStyle = rank === 'S+' ? '#ffd166' : '#ffffff';
     g.font = '900 180px -apple-system, sans-serif';
@@ -1585,7 +1665,7 @@
 
     g.fillStyle = '#9bb0d3';
     g.font = '600 34px -apple-system, sans-serif';
-    g.fillText(`แม่นยำ ${acc}%   •   COMBO สูงสุด x${state.maxCombo}`, CW / 2, 950);
+    g.fillText(`รอด ${survivedStr}   •   เร็วสุด x${maxSpd.toFixed(2)}   •   COMBO x${state.maxCombo}`, CW / 2, 950);
 
     g.fillStyle = rank === 'S+' ? '#ffe8a3' : c.trail;
     g.font = '900 56px -apple-system, "Noto Sans Thai", sans-serif';
@@ -1593,7 +1673,7 @@
 
     g.fillStyle = 'rgba(255,209,102,0.85)';
     g.font = '700 32px -apple-system, sans-serif';
-    g.fillText(`เป้าระดับบอส: ${bossTarget.toLocaleString()} คะแนน`, CW / 2, 1280);
+    g.fillText(`แม่นยำ ${acc}%  •  ${state.suddenDeath ? '👑 ถึง GOD MODE แล้ว!' : 'เป้า GOD MODE: 2:00 นาที'}`, CW / 2, 1280);
 
     g.fillStyle = 'rgba(255,255,255,0.5)';
     g.font = '600 28px -apple-system, sans-serif';
@@ -1618,6 +1698,7 @@
 
     state.beatPulse = Math.max(0, state.beatPulse - rawDt * 3.4);
     state.hitFlash = Math.max(0, state.hitFlash - rawDt * 2.8);
+    state.missFlash = Math.max(0, state.missFlash - rawDt * 2.4);
     state.shake = Math.max(0, state.shake - rawDt * 38);
     state.camZoom += (1 - state.camZoom) * Math.min(1, rawDt * 12);
 
@@ -1625,7 +1706,7 @@
     const shakeY = state.shake > 0.2 ? (Math.random() * 2 - 1) * state.shake : 0;
 
     const baseColor = COLORS[selectedColor];
-    const mood = getMoodPalette(state.phase === 'playing' ? state.mult : 1, baseColor);
+    const mood = getMoodPalette(state.phase === 'playing' ? (state.suddenDeath ? 8 : state.mult) : 1, baseColor);
 
     ctx.save();
     ctx.translate(W / 2 + shakeX, H / 2 + shakeY);
@@ -1634,7 +1715,7 @@
 
     // Layer 0: Gradient BG + Safe Mood Pulse
     const grad = ctx.createRadialGradient(W / 2, H * 0.22, 10, W / 2, H * 0.5, Math.max(W, H) * 0.85);
-    grad.addColorStop(0, mood.bgTop);
+    grad.addColorStop(0, state.suddenDeath ? '#3a0a16' : mood.bgTop);
     grad.addColorStop(0.55, '#070a15');
     grad.addColorStop(1, '#03040a');
     ctx.fillStyle = grad;
@@ -1645,13 +1726,18 @@
       ctx.fillRect(-30, -30, W + 60, H + 60);
     }
 
+    if (state.missFlash > 0.01) {
+      ctx.fillStyle = `rgba(255, 77, 109, ${state.missFlash * 0.35})`;
+      ctx.fillRect(-30, -30, W + 60, H + 60);
+    }
+
     // Layer 1: VFX #2 Warp Starfield / Speed Lines (additive, low opacity)
-    const warpMult = state.phase === 'playing' ? (0.6 + state.mult * 0.35 + state.beatPulse * 0.6) : 0.35;
+    const warpMult = state.phase === 'playing' ? (0.6 + state.mult * 0.30 + (state.speedFactor - 1) * 1.4 + state.beatPulse * 0.6) : 0.35;
     const vanishY = Math.max(92, H * 0.18);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = mood.warp;
-    ctx.lineWidth = state.mult >= 4 ? 2.2 : 1.4;
+    ctx.lineWidth = (state.mult >= 4 || state.suddenDeath) ? 2.2 : 1.4;
     for (const wl of warpLines) {
       wl.dist += dt * wl.speed * warpMult * 0.55;
       if (wl.dist > 1.25) { wl.dist = 0.02; wl.angle = Math.random() * Math.PI * 2; }
@@ -1666,7 +1752,7 @@
     ctx.restore();
 
     // Perspective Grid
-    state.gridOffset = (state.gridOffset + dt * (state.phase === 'playing' ? state.mode.bpm * 0.011 : 0.35)) % 1;
+    state.gridOffset = (state.gridOffset + dt * (state.phase === 'playing' ? state.mode.bpm * state.speedFactor * 0.011 : 0.35)) % 1;
     ctx.save();
     ctx.strokeStyle = mood.grid;
     ctx.lineWidth = 1.4;
@@ -1682,16 +1768,17 @@
     }
     ctx.restore();
 
-    // Escalating Combo Side Aura Rails
-    if (state.phase === 'playing' && (state.combo >= 5 || state.mult >= 2)) {
-      const intensity = Math.min(0.48, 0.14 + state.mult * 0.035 + state.beatPulse * 0.12);
-      const edgeW = state.mult >= 8 ? 56 : state.mult >= 4 ? 42 : 28;
+    // Escalating Combo / Sudden Death Side Aura Rails
+    if (state.phase === 'playing' && (state.combo >= 5 || state.mult >= 2 || state.suddenDeath)) {
+      const railColor = state.suddenDeath ? '#ff4d6d' : mood.aura;
+      const intensity = Math.min(0.52, 0.14 + state.mult * 0.035 + (state.suddenDeath ? 0.18 : 0) + state.beatPulse * 0.12);
+      const edgeW = (state.mult >= 8 || state.suddenDeath) ? 56 : state.mult >= 4 ? 42 : 28;
       const lg = ctx.createLinearGradient(0, 0, edgeW, 0);
-      lg.addColorStop(0, hexToRgba(mood.aura, intensity));
+      lg.addColorStop(0, hexToRgba(railColor, intensity));
       lg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = lg; ctx.fillRect(0, 0, edgeW, H);
       const rg = ctx.createLinearGradient(W, 0, W - edgeW, 0);
-      rg.addColorStop(0, hexToRgba(mood.aura, intensity));
+      rg.addColorStop(0, hexToRgba(railColor, intensity));
       rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg; ctx.fillRect(W - edgeW, 0, edgeW, H);
     }
@@ -1703,7 +1790,29 @@
 
       const nowSec = getClockSec();
       state.elapsed = nowSec;
+
+      // Endless Mode Speed Escalation after 30s (capped x2.0)
+      const newSpeed = getSpeedFactor(nowSec);
+      if (newSpeed > state.speedFactor + 0.001) {
+        state.speedFactor = newSpeed;
+        state.maxSpeedReached = Math.max(state.maxSpeedReached, newSpeed);
+        syncDelayToBpm(state.mode.bpm * state.speedFactor);
+        playPreTierRiser();
+        spawnPopup(`⚡ SPEED UP x${newSpeed.toFixed(2)}!`, '#ffd166', hz.cx, hz.cy - hz.size * 1.65, true);
+      }
+
+      // GOD MODE / SUDDEN DEATH at 2:00 (120s) — 1 heart left!
+      if (!state.suddenDeath && nowSec >= SUDDEN_DEATH_SEC) {
+        state.suddenDeath = true;
+        state.hearts = 1;
+        state.shake = Math.max(state.shake, 14);
+        state.camZoom = 1.04;
+        playTierUpFanfare(8);
+        spawnPopup('👑 GOD MODE: พลาดเดียวจบ!', '#ff4d6d', hz.cx, hz.cy - hz.size * 1.85, true);
+      }
+
       scheduleAudio(nowSec);
+      spawnDynamicNotes(nowSec);
 
       // Target Guide Line
       ctx.save();
@@ -1782,21 +1891,23 @@
       // Layer 3 (TOP): Incoming Directional Arrows — ALWAYS sharpest & brightest!
       for (let i = state.notes.length - 1; i >= 0; i--) {
         const n = state.notes[i];
-        if (n.resolved) continue;
-        if (nowSec - n.hitTime > 0.32) {
-          n.resolved = true;
-          state.hits.MISS++;
-          state.combo = 0;
-          state.mult = 1;
-          const p = getNotePos(n, nowSec, hz);
-          spawnPopup('MISS', '#ff4d6d', p.x, Math.min(H - 80, p.y));
-          updateHud(false, false);
+        if (n.resolved) {
+          state.notes.splice(i, 1);
           continue;
         }
-        const dtHit = n.hitTime - nowSec;
-        if (dtHit <= state.mode.travelTime) {
+        if (nowSec - n.hitTime > 0.32) {
+          n.resolved = true;
           const p = getNotePos(n, nowSec, hz);
-          const alpha = Math.min(1, (state.mode.travelTime - dtHit) * 3.5);
+          state.notes.splice(i, 1);
+          loseHeart('พลาด! -1❤️', p.x, Math.min(H - 80, p.y));
+          if (state.phase !== 'playing') break;
+          continue;
+        }
+        const tTime = n.travelTime || state.mode.travelTime;
+        const dtHit = n.hitTime - nowSec;
+        if (dtHit <= tTime) {
+          const p = getNotePos(n, nowSec, hz);
+          const alpha = Math.min(1, (tTime - dtHit) * 3.5);
           const sz = hz.size * 0.92;
           const m = DIR_META[n.dir];
           ctx.save();
@@ -1837,8 +1948,7 @@
         ctx.restore();
       }
 
-      updateHud();
-      if (nowSec >= state.mode.duration) finishGame();
+      if (state.phase === 'playing') updateHud();
     }
 
     ctx.restore();
